@@ -1,0 +1,588 @@
+"""Meeting endpoints — create, upload, list, detail, status polling."""
+
+import uuid
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.enums import MeetingStatus
+from app.config.constants import MAX_AUDIO_SIZE_BYTES, SUPPORTED_AUDIO_FORMATS, MAX_TRANSCRIPT_SIZE_BYTES, SUPPORTED_TRANSCRIPT_FORMATS
+from app.core.celery_app import celery_app
+from app.core.database import get_db
+from app.core.exceptions import ForbiddenError
+from app.integrations.storage.azure_blob import blob_storage
+from app.modules.attendance.schemas import AttendeeCreate, AttendanceListResponse
+from app.modules.attendance.service import (
+    list_attendees,
+    parse_csv_file,
+    parse_excel_file,
+    parse_ics_file,
+    upsert_attendees,
+)
+from app.modules.auth.dependencies import CurrentUser
+from app.modules.meetings.schemas import (
+    CreateMeetingRequest,
+    MeetingListResponse,
+    MeetingResponse,
+    MeetingStatusResponse,
+    status_to_progress,
+)
+from app.modules.meetings.service import (
+    assert_owner,
+    create_meeting,
+    get_meeting_or_404,
+    list_meetings,
+    set_status,
+)
+from app.modules.recordings.schemas import UploadResponse
+from app.modules.recordings.service import create_recording
+
+router = APIRouter(prefix="/meetings", tags=["meetings"])
+DbDep = Annotated[AsyncSession, Depends(get_db)]
+
+
+@router.post("", response_model=MeetingResponse, status_code=status.HTTP_201_CREATED)
+async def create(
+    payload: CreateMeetingRequest,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> MeetingResponse:
+    """Create a new meeting record (no recording yet)."""
+    meeting = await create_meeting(db, payload, current_user.user_id)
+    return MeetingResponse.model_validate(meeting)
+
+
+@router.post(
+    "/{meeting_id}/upload",
+    response_model=UploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def upload_recording(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+    audio_file: UploadFile = File(..., description="Meeting recording (.mp3, .mp4, .m4a, .wav, .webm)"),
+    attendees_file: UploadFile | None = File(None, description="Optional attendees file (.csv, .xlsx, or .ics)"),
+) -> UploadResponse:
+    """Upload a recording and optionally an attendees file.
+
+    - Validates file format and size.
+    - Uploads audio to Azure Blob Storage.
+    - Parses attendees file (CSV / Excel / ICS) if provided.
+    - Triggers the async AI processing pipeline.
+    - Returns 202 immediately — poll ``GET /meetings/{id}/status`` for progress.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    # ── Validate format ────────────────────────────────────────────────────
+    suffix = Path(audio_file.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_AUDIO_FORMATS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unsupported format '{suffix}'. Allowed: {SUPPORTED_AUDIO_FORMATS}",
+        )
+
+    # ── Validate size (stream first chunk to check) ────────────────────────
+    file_bytes = await audio_file.read()
+    if len(file_bytes) > MAX_AUDIO_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds maximum size of {MAX_AUDIO_SIZE_BYTES // (1024*1024)} MB.",
+        )
+
+    # ── Parse attendees file (CSV / Excel / ICS, optional) ────────────────
+    if attendees_file:
+        att_bytes = await attendees_file.read()
+        att_ext = (attendees_file.filename or "").rsplit(".", 1)[-1].lower()
+        if att_ext == "csv":
+            attendees: list[AttendeeCreate] = parse_csv_file(att_bytes)
+        elif att_ext in ("xlsx", "xls"):
+            attendees = parse_excel_file(att_bytes)
+        else:
+            attendees = parse_ics_file(att_bytes)
+        if attendees:
+            await upsert_attendees(db, meeting_id, attendees)
+
+    # ── Upload to Azure Blob ───────────────────────────────────────────────
+    # Use a server-side content type derived from the validated extension,
+    # never the client-supplied Content-Type header.
+    _SAFE_MIME: dict[str, str] = {
+        ".mp3": "audio/mpeg",
+        ".mp4": "video/mp4",
+        ".m4a": "audio/mp4",
+        ".wav": "audio/wav",
+        ".webm": "audio/webm",
+    }
+    safe_content_type = _SAFE_MIME.get(suffix, "application/octet-stream")
+    blob_url = await blob_storage.upload_file(
+        file_bytes=file_bytes,
+        meeting_id=str(meeting_id),
+        original_filename=audio_file.filename or f"recording{suffix}",
+        content_type=safe_content_type,
+    )
+
+    # ── Persist recording record ───────────────────────────────────────────
+    recording = await create_recording(db, meeting_id, blob_url, suffix.lstrip("."))
+
+    # ── Mark meeting as processing ─────────────────────────────────────────
+    await set_status(db, meeting, MeetingStatus.PROCESSING)
+
+    # ── Enqueue AI pipeline (imported here to avoid circular import) ───────
+    from app.workflows.processing_pipeline import start_processing_pipeline  # noqa: PLC0415
+    start_processing_pipeline(str(meeting_id))
+
+    return UploadResponse(
+        meeting_id=meeting_id,
+        recording_id=recording.recording_id,
+    )
+
+
+@router.post(
+    "/{meeting_id}/upload-transcript",
+    response_model=UploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def upload_transcript(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+    transcript_file: UploadFile = File(..., description="Transcript file (.txt, .vtt, .srt)"),
+    attendees_file: UploadFile | None = File(None, description="Optional attendees file (.csv, .xlsx, or .ics)"),
+) -> UploadResponse:
+    """Upload a pre-made transcript file, skipping Azure Speech transcription.
+
+    - Accepts .txt, .vtt, or .srt transcript files.
+    - Parses the file into diarized segments and saves them to the DB.
+    - Optionally parses an attendees file (CSV / Excel / ICS) for attendance.
+    - Triggers the extraction pipeline (task extraction + summary generation).
+    - Returns 202 immediately — poll ``GET /meetings/{id}/status`` for progress.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    # ── Validate format ────────────────────────────────────────────────────
+    suffix = Path(transcript_file.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_TRANSCRIPT_FORMATS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unsupported format '{suffix}'. Allowed: {SUPPORTED_TRANSCRIPT_FORMATS}",
+        )
+
+    # ── Read and size-check ────────────────────────────────────────────────
+    file_bytes = await transcript_file.read()
+    if len(file_bytes) > MAX_TRANSCRIPT_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Transcript file exceeds maximum size of {MAX_TRANSCRIPT_SIZE_BYTES // (1024 * 1024)} MB.",
+        )
+
+    # ── Parse attendees file (CSV / Excel / ICS, optional) ────────────────
+    if attendees_file:
+        att_bytes = await attendees_file.read()
+        att_ext = (attendees_file.filename or "").rsplit(".", 1)[-1].lower()
+        if att_ext == "csv":
+            attendees: list[AttendeeCreate] = parse_csv_file(att_bytes)
+        elif att_ext in ("xlsx", "xls"):
+            attendees = parse_excel_file(att_bytes)
+        else:
+            attendees = parse_ics_file(att_bytes)
+        if attendees:
+            await upsert_attendees(db, meeting_id, attendees)
+
+    # ── Parse transcript file into segments ───────────────────────────────
+    from app.utils.transcript_parser import parse_transcript_file  # noqa: PLC0415
+    segments = parse_transcript_file(
+        transcript_file.filename or f"transcript{suffix}", file_bytes
+    )
+    if not segments:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcript file appears to be empty or could not be parsed.",
+        )
+
+    # ── Save segments to DB ────────────────────────────────────────────────
+    from app.modules.transcripts.service import save_segments  # noqa: PLC0415
+    await save_segments(db, meeting_id, segments)
+
+    # ── Auto speaker mapping (name-based, for transcript uploads) ──────────
+    # Unlike audio (where labels are "Guest_0"), transcript parsers produce
+    # real names as speaker labels ("John", "Sarah Smith").  Attempt a direct
+    # name match against the attendee list so the extraction step receives
+    # emails instead of bare names.
+    from sqlalchemy import select as _select  # noqa: PLC0415
+    from app.modules.attendance.models import Attendance  # noqa: PLC0415
+    from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
+
+    attendee_rows = await db.execute(
+        _select(Attendance).where(Attendance.meeting_id == meeting_id)
+    )
+    all_attendees = attendee_rows.scalars().all()
+    attendee_name_map: dict[str, str] = {
+        a.name.lower().strip(): a.email
+        for a in all_attendees
+        if a.name and a.email
+    }
+
+    # Collect unique speaker labels from the parsed segments
+    unique_labels: set[str] = {seg.speaker_label for seg in segments}
+    auto_mapped: set[str] = set()
+
+    for label in unique_labels:
+        label_lower = label.lower().strip()
+        matched_email: str | None = None
+
+        # 1. Exact match: "John Smith" == attendee name
+        if label_lower in attendee_name_map:
+            matched_email = attendee_name_map[label_lower]
+        else:
+            # 2. Partial match: label is a first name or prefix of an attendee name
+            for att_name, att_email in attendee_name_map.items():
+                if att_name.startswith(label_lower) or label_lower.startswith(att_name.split()[0]):
+                    matched_email = att_email
+                    break
+
+        if matched_email:
+            db.add(SpeakerMapping(
+                meeting_id=meeting_id,
+                speaker_label=label,
+                mapped_email=matched_email,
+                mapped_by="auto",
+            ))
+            auto_mapped.add(label)
+
+    await db.flush()
+
+    # ── Decide status: pause for mapping or proceed directly ──────────────
+    unresolved = unique_labels - auto_mapped
+    needs_mapping = bool(unresolved and all_attendees)
+
+    if needs_mapping:
+        # Some speakers couldn't be matched — let the organizer map them.
+        # The pipeline will be triggered automatically once all speakers are
+        # mapped via POST /meetings/{id}/speakers/mappings.
+        await set_status(db, meeting, MeetingStatus.NEEDS_SPEAKER_MAPPING)
+    else:
+        # All matched (or no attendees) — proceed straight to extraction.
+        await set_status(db, meeting, MeetingStatus.PROCESSING)
+
+        # ── Enqueue extraction pipeline ────────────────────────────────────
+        from app.workflows.processing_pipeline import start_extraction_pipeline  # noqa: PLC0415
+        start_extraction_pipeline(str(meeting_id))
+
+    # Return a placeholder recording_id (no audio blob was uploaded)
+    return UploadResponse(
+        meeting_id=meeting_id,
+        recording_id=uuid.uuid4(),
+    )
+
+
+@router.post(
+    "/{meeting_id}/cancel",
+    response_model=MeetingResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def cancel_processing(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> MeetingResponse:
+    """Cancel an in-progress meeting pipeline.
+
+    Valid when status is ``pending`` or ``processing``. Sets status to
+    ``cancelled`` so the frontend can stop polling and show a cancelled state.
+    Any Celery tasks already running will finish their current step then find
+    the meeting in a terminal state and stop.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    if meeting.status not in (MeetingStatus.PENDING.value, MeetingStatus.PROCESSING.value):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot cancel a meeting in '{meeting.status}' status.",
+        )
+
+    # ── Revoke the Celery pipeline task ───────────────────────────────────────
+    # Terminate=True sends SIGTERM to the worker currently executing the task,
+    # killing it immediately rather than waiting for it to finish.
+    import redis as redis_lib  # noqa: PLC0415
+    from app.config.settings import settings as _settings  # noqa: PLC0415
+    from app.workflows.processing_pipeline import _pipeline_redis_key  # noqa: PLC0415
+
+    r = redis_lib.from_url(_settings.REDIS_URL, decode_responses=True)
+    task_id = r.get(_pipeline_redis_key(str(meeting_id)))
+    if task_id:
+        celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
+        r.delete(_pipeline_redis_key(str(meeting_id)))
+
+    await set_status(db, meeting, MeetingStatus.CANCELLED)
+    return MeetingResponse.model_validate(meeting)
+
+
+@router.get(
+    "/{meeting_id}/summary",
+    status_code=status.HTTP_200_OK,
+)
+async def get_summary(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> dict:
+    """Return the AI-generated summary for a meeting, or null if not yet available."""
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    from sqlalchemy import select  # noqa: PLC0415
+    from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+
+    result = await db.execute(
+        select(MeetingSummary).where(MeetingSummary.meeting_id == meeting_id)
+    )
+    summary = result.scalar_one_or_none()
+    return {
+        "content": summary.content if summary else None,
+        "generated_by": summary.generated_by if summary else None,
+        "created_at": summary.created_at.isoformat() if summary else None,
+    }
+
+
+@router.get(
+    "/{meeting_id}/insights",
+    status_code=status.HTTP_200_OK,
+)
+async def get_insights(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> dict:
+    """Return AI-extracted insights for a meeting: decisions, follow-ups, and risks.
+
+    Returns empty lists when the meeting hasn't been processed yet.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    from sqlalchemy import select  # noqa: PLC0415
+    from app.modules.insights.models import MeetingDecision, MeetingFollowUp, MeetingRisk  # noqa: PLC0415
+
+    dec_result = await db.execute(
+        select(MeetingDecision)
+        .where(MeetingDecision.meeting_id == meeting_id)
+        .order_by(MeetingDecision.created_at)
+    )
+    decisions = dec_result.scalars().all()
+
+    fu_result = await db.execute(
+        select(MeetingFollowUp)
+        .where(MeetingFollowUp.meeting_id == meeting_id)
+        .order_by(MeetingFollowUp.created_at)
+    )
+    follow_ups = fu_result.scalars().all()
+
+    risk_result = await db.execute(
+        select(MeetingRisk)
+        .where(MeetingRisk.meeting_id == meeting_id)
+        .order_by(MeetingRisk.created_at)
+    )
+    risks = risk_result.scalars().all()
+
+    return {
+        "decisions": [
+            {"decision": d.decision, "context": d.context}
+            for d in decisions
+        ],
+        "follow_ups": [
+            {
+                "item": f.item,
+                "owner": f.owner,
+                "due": f.due_date.isoformat() if f.due_date else f.due_label,
+            }
+            for f in follow_ups
+        ],
+        "risks_or_gaps": [
+            {"issue": r.issue, "impact": r.impact}
+            for r in risks
+        ],
+    }
+
+
+@router.get("", response_model=MeetingListResponse, status_code=status.HTTP_200_OK)
+async def list_my_meetings(
+    current_user: CurrentUser,
+    db: DbDep,
+    page: int = 1,
+    page_size: int = 20,
+) -> MeetingListResponse:
+    """List all meetings created by the authenticated user."""
+    meetings, total = await list_meetings(db, current_user.user_id, page, page_size)
+    return MeetingListResponse(
+        items=[MeetingResponse.model_validate(m) for m in meetings],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/{meeting_id}", response_model=MeetingResponse, status_code=status.HTTP_200_OK)
+async def get_meeting(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> MeetingResponse:
+    """Return full meeting detail."""
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+    return MeetingResponse.model_validate(meeting)
+
+
+@router.get(
+    "/{meeting_id}/status",
+    response_model=MeetingStatusResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_meeting_status(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> MeetingStatusResponse:
+    """Lightweight polling endpoint for the frontend processing stepper.
+
+    Poll every 3 seconds until status reaches a terminal state:
+    ``needs_review``, ``needs_speaker_mapping``, ``active``, ``completed``, or ``processing_failed``.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+    return MeetingStatusResponse(
+        meeting_id=meeting.meeting_id,
+        status=MeetingStatus(meeting.status),
+        progress_percentage=status_to_progress(meeting.status),
+    )
+
+
+@router.get(
+    "/{meeting_id}/attendance",
+    response_model=AttendanceListResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_attendance(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> AttendanceListResponse:
+    """Return the attendee list for a meeting."""
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+    rows = await list_attendees(db, meeting_id)
+    return AttendanceListResponse(
+        items=[row for row in rows],  # Pydantic validates from_attributes
+        total=len(rows),
+    )
+
+
+@router.post(
+    "/{meeting_id}/attendance/import",
+    response_model=AttendanceListResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def import_attendees(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+    file: UploadFile = File(..., description="CSV (.csv), Excel (.xlsx), or ICS (.ics) file"),
+) -> AttendanceListResponse:
+    """Import attendees from a CSV, Excel, or ICS file.
+
+    Column detection for CSV/Excel (case-insensitive):
+    - Email: 'email', 'email address', 'e-mail'
+    - Name:  'name', 'full name', 'display name', 'attendee'
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    content = await file.read()
+    filename = (file.filename or "").lower()
+    ext = filename.rsplit(".", 1)[-1] if "." in filename else ""
+
+    if ext == "csv":
+        attendees = parse_csv_file(content)
+    elif ext in ("xlsx", "xls"):
+        attendees = parse_excel_file(content)
+    elif ext == "ics":
+        attendees = parse_ics_file(content)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file type. Upload a .csv, .xlsx, or .ics file.",
+        )
+
+    if not attendees:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No valid attendees found in the file. Ensure the file has 'email' and optionally 'name' columns.",
+        )
+
+    rows = await upsert_attendees(db, meeting_id, attendees)
+    return AttendanceListResponse(items=rows, total=len(rows))
+
+
+@router.post(
+    "/{meeting_id}/attendance",
+    response_model=AttendanceListResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def add_attendees(
+    meeting_id: uuid.UUID,
+    attendees: list[AttendeeCreate],
+    current_user: CurrentUser,
+    db: DbDep,
+) -> AttendanceListResponse:
+    """Manually add attendees to a meeting (used when no ICS was uploaded)."""
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+    rows = await upsert_attendees(db, meeting_id, attendees)
+    return AttendanceListResponse(items=rows, total=len(rows))
+
+
+@router.post(
+    "/{meeting_id}/dispatch",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def dispatch_emails(
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> dict:
+    """Dispatch task-assignment emails to all approved-task assignees.
+
+    Enqueues a Celery job that:
+    - Groups APPROVED tasks by assignee email
+    - Generates a secure per-task token
+    - Sends a personalised HTML email with done/blocked links
+    - Sets task status → ACTIVE and meeting status → ACTIVE
+
+    Returns 202 immediately. Poll ``GET /meetings/{id}/status`` until
+    status reaches ``active``.
+    """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    if meeting.status not in (MeetingStatus.NEEDS_REVIEW.value, MeetingStatus.ACTIVE.value):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot dispatch emails when meeting is in '{meeting.status}' status. "
+                "Meeting must be in 'needs_review' or 'active' state."
+            ),
+        )
+
+    from app.core.celery_app import celery_app  # noqa: PLC0415
+    celery_app.send_task(
+        "app.jobs.email_tasks.dispatch_task_emails",
+        args=[str(meeting_id)],
+        queue="email",
+    )
+
+    return {"message": "Email dispatch queued", "meeting_id": str(meeting_id)}

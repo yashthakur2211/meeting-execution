@@ -1,0 +1,112 @@
+version: "3.9"
+
+# Azure Lift-and-Shift compose file.
+#
+# Differences from docker-compose.prod.yml:
+#   - No  'db'    service  → replaced by Azure Database for PostgreSQL Flexible Server
+#   - No  'redis' service  → replaced by Azure Cache for Redis
+#
+# All connection strings are injected via environment variables.
+# Copy .env.azure.example → .env.azure, fill in your values, then run:
+#
+#   docker-compose -f docker-compose.azure.yml --env-file .env.azure up -d
+#
+# Azure connection string formats:
+#   DATABASE_URL  = postgresql+asyncpg://<user>:<pass>@<server>.postgres.database.azure.com:5432/<db>
+#   REDIS_URL     = rediss://:<password>@<name>.redis.cache.windows.net:6380/0
+#
+# SSL is handled automatically by the app (database.py + celery_app.py).
+
+x-backend-env: &backend-env
+  ENV: production
+  DATABASE_URL: ${DATABASE_URL}
+  REDIS_URL: ${REDIS_URL}
+  SECRET_KEY: ${SECRET_KEY}
+  FRONTEND_URL: ${FRONTEND_URL}
+  TASK_TOKEN_EXPIRY_DAYS: "7"
+  # Azure AI
+  AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY}
+  AZURE_SPEECH_REGION: ${AZURE_SPEECH_REGION}
+  AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT}
+  AZURE_OPENAI_KEY: ${AZURE_OPENAI_KEY}
+  AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT}
+  # Azure Storage
+  AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+  AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-recordings}
+  # Email
+  AZURE_COMMUNICATION_CONNECTION_STRING: ${AZURE_COMMUNICATION_CONNECTION_STRING:-}
+  AZURE_COMMUNICATION_SENDER: ${AZURE_COMMUNICATION_SENDER:-}
+  SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-noreply@meetingplatform.com}
+  EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Meeting Platform}
+
+services:
+
+  # ── Run Alembic migrations (exits after completion) ─────────────────────────
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: alembic upgrade head
+    environment:
+      <<: *backend-env
+    restart: "no"
+
+  # ── FastAPI backend ─────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── Celery worker (pipeline + email + default queues) ───────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: >
+      celery -A app.core.celery_app worker
+      -Q pipeline,email,celery
+      --loglevel=info
+      --concurrency=4
+    restart: always
+    environment:
+      <<: *backend-env
+
+  # ── Celery Beat (periodic task scheduler) ───────────────────────────────────
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: celery -A app.core.celery_app beat --loglevel=info
+    restart: always
+    environment:
+      <<: *backend-env
+
+  # ── React frontend served by Nginx ──────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

@@ -1,0 +1,139 @@
+// ── Meeting ────────────────────────────────────────────────────────────────────
+
+export type MeetingStatus =
+  | 'pending'
+  | 'processing'
+  | 'needs_speaker_mapping'
+  | 'needs_review'
+  | 'needs_confirmation'
+  | 'active'
+  | 'completed'
+  | 'processing_failed'
+  | 'cancelled'
+
+export interface Meeting {
+  meeting_id: string
+  title: string
+  status: MeetingStatus
+  meeting_confidence_score: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface MeetingStatusResponse {
+  meeting_id: string
+  status: MeetingStatus
+  progress_percentage: number
+}
+
+// ── Attendee ───────────────────────────────────────────────────────────────────
+
+export interface Attendee {
+  attendance_id: string
+  meeting_id: string
+  name: string | null
+  email: string
+  source: string
+}
+
+// ── Transcript ─────────────────────────────────────────────────────────────────
+
+export interface TranscriptSegment {
+  segment_id: string
+  meeting_id: string
+  speaker_label: string
+  text: string
+  start_time: number | null
+  end_time: number | null
+}
+
+// ── Speaker mapping ────────────────────────────────────────────────────────────
+
+export interface SpeakerSample {
+  text: string
+  start_time: number | null
+}
+
+export interface UnmappedSpeaker {
+  speaker_label: string
+  samples: SpeakerSample[]
+}
+
+export interface UnmappedSpeakersResponse {
+  meeting_id: string
+  unmapped: UnmappedSpeaker[]
+  total_speakers: number
+  unmapped_count: number
+}
+
+// ── Task ───────────────────────────────────────────────────────────────────────
+
+export type TaskStatus =
+  | 'pending_approval'
+  | 'needs_confirmation'
+  | 'approved'
+  | 'active'
+  | 'done'
+  | 'blocked'
+  | 'cancelled'
+
+export type Priority = 'High' | 'Medium' | 'Low'
+
+export interface Task {
+  task_id: string
+  meeting_id: string
+  description: string
+  assignee_email: string | null
+  due_date: string | null
+  confidence: number | null
+  confidence_label: string | null
+  owner_reason: string | null
+  priority: Priority | null
+  context: string | null
+  task_type: 'task' | 'follow_up'
+  trigger_type: 'date' | 'event' | null
+  trigger_condition: string | null
+  expected_outcome: string | null
+  status: TaskStatus
+  is_overdue: boolean
+  created_at: string
+}
+
+// ── Meeting Insights ───────────────────────────────────────────────────────────
+
+export interface MeetingDecision {
+  decision: string
+  context: string | null
+}
+
+export interface MeetingFollowUp {
+  item: string
+  owner: string | null
+  due: string | null
+}
+
+export interface MeetingRisk {
+  issue: string
+  impact: string | null
+}
+
+export interface MeetingInsights {
+  decisions: MeetingDecision[]
+  risks_or_gaps: MeetingRisk[]
+}
+
+export interface TokenValidationResponse {
+  task_id: string
+  description: string
+  assignee_email: string | null
+  due_date: string | null
+  current_status: TaskStatus
+  is_expired: boolean
+  is_revoked: boolean
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────────────────
+
+export type BadgeVariant =
+  | 'default' | 'success' | 'warning' | 'danger'
+  | 'info' | 'purple' | 'outline'

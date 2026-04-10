@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Action Items</title>
+  <style>
+    body { margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181b; }
+    .wrapper { max-width: 600px; margin: 32px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .header { background: #18181b; padding: 28px 32px; }
+    .header h1 { margin: 0; font-size: 20px; color: #ffffff; font-weight: 600; }
+    .header p { margin: 6px 0 0; font-size: 13px; color: #a1a1aa; }
+    .body { padding: 28px 32px; }
+    .greeting { font-size: 16px; margin-bottom: 20px; }
+    .task-card { border: 1px solid #e4e4e7; border-radius: 6px; padding: 16px 18px; margin-bottom: 14px; }
+    .task-description { font-size: 15px; font-weight: 500; margin-bottom: 8px; line-height: 1.4; }
+    .task-meta { font-size: 13px; color: #71717a; margin-bottom: 14px; }
+    .task-meta .due { display: inline-block; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 8px 18px; border-radius: 5px; font-size: 13px; font-weight: 600; text-decoration: none; text-align: center; }
+    .btn-done { background: #16a34a; color: #ffffff; }
+    .btn-blocked { background: #ffffff; color: #71717a; border: 1px solid #d4d4d8; }
+    .footer { background: #f4f4f5; padding: 20px 32px; font-size: 12px; color: #71717a; border-top: 1px solid #e4e4e7; }
+    .footer a { color: #71717a; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>Action Items Assigned</h1>
+      <p>{{ meeting_title }}</p>
+    </div>
+    <div class="body">
+      <p class="greeting">Hi {{ assignee_name }},</p>
+      <p style="font-size:15px; color:#3f3f46; margin-bottom:24px;">
+        {{ organizer_name }} has assigned you {{ tasks|length }} action item{{ 's' if tasks|length != 1 else '' }}
+        from the meeting <strong>{{ meeting_title }}</strong>.
+        You can update your task status directly from this email — no login required.
+      </p>
+
+      {% for task in tasks %}
+      <div class="task-card">
+        <div class="task-description">{{ loop.index }}. {{ task.description }}</div>
+        <div class="task-meta">
+          {% if task.due_date %}
+            <span class="due">Due {{ task.due_date }}</span>
+          {% else %}
+            <span style="font-size:12px;">No due date set</span>
+          {% endif %}
+        </div>
+        <div class="btn-row">
+          <a href="{{ task.done_url }}" class="btn btn-done">Mark as Done</a>
+          <a href="{{ task.blocked_url }}" class="btn btn-blocked">Mark as Blocked</a>
+        </div>
+      </div>
+      {% endfor %}
+
+      <p style="font-size:13px; color:#71717a; margin-top:24px;">
+        Clicking a button above will take you to a confirmation page before updating your task.
+      </p>
+    </div>
+    <div class="footer">
+      <p>Sent by Meeting Execution Platform &bull; <a href="{{ frontend_url }}">Open dashboard</a></p>
+      <p style="margin-top:4px;">You received this email because you were assigned action items from a meeting.</p>
+    </div>
+  </div>
+</body>
+</html>
