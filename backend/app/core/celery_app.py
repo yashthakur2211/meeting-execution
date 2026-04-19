@@ -96,6 +96,16 @@ celery_app.conf.update(
             "task": "app.jobs.email_tasks.send_followup_reminders",
             "schedule": crontab(hour=9, minute=0),
         },
+        # Halftime reminders for follow-up tasks — every 4 hours
+        "send-followup-halftime-reminders": {
+            "task": "app.jobs.email_tasks.send_followup_halftime_reminders",
+            "schedule": crontab(minute=0, hour="*/4"),
+        },
+        # Escalate overdue follow-ups to organizer — daily at 10:00 UTC
+        "escalate-overdue-followups": {
+            "task": "app.jobs.email_tasks.escalate_overdue_followups",
+            "schedule": crontab(hour=10, minute=0),
+        },
         # Purge expired / revoked tokens — weekly on Monday at 03:00 UTC
         "cleanup-expired-tokens": {
             "task": "app.jobs.scheduled_tasks.cleanup_expired_tokens",

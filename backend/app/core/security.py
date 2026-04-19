@@ -1,6 +1,7 @@
 """JWT creation/validation, password hashing, and secure token generation."""
 
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -47,10 +48,14 @@ def create_access_token(
 
 
 def create_refresh_token(data: dict[str, Any]) -> str:
-    """Create a signed JWT refresh token with a longer TTL."""
+    """Create a signed JWT refresh token with a longer TTL.
+
+    Includes a ``jti`` (JWT ID) claim — a unique identifier used to support
+    server-side token revocation via the Redis blocklist.
+    """
     to_encode = data.copy()
     expire = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    to_encode.update({"exp": expire, "type": "refresh"})
+    to_encode.update({"exp": expire, "type": "refresh", "jti": str(uuid.uuid4())})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=_ALGORITHM)
 
 
@@ -110,6 +115,15 @@ async def get_current_user(
         )
 
     payload = decode_token(credentials.credentials)
+
+    # Reject refresh tokens used as Bearer credentials — type must be "access"
+    if payload.get("type") != "access":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token type",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user_id: str | None = payload.get("sub")
     if user_id is None:
         raise HTTPException(

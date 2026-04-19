@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ── Confidence badge helper ────────────────────────────────────────────────────
@@ -45,6 +45,8 @@ class TaskResponse(BaseModel):
     expected_outcome: str | None = None
     status: str
     is_overdue: bool
+    proof_text: str | None = None
+    proof_submitted_at: datetime | None = None
     created_at: datetime
 
     @classmethod
@@ -83,7 +85,7 @@ class TaskUpdateRequest(BaseModel):
             return v
         allowed = {
             "pending_approval", "needs_confirmation", "approved",
-            "done", "blocked", "cancelled",
+            "done", "done_pending_review", "blocked", "cancelled",
         }
         if v not in allowed:
             raise ValueError(f"Invalid status. Must be one of: {allowed}")
@@ -111,13 +113,14 @@ class SecureTokenStatusUpdate(BaseModel):
     """Body for PATCH /tasks/update (public, token-gated)."""
     status: str
     comment: str | None = Field(None, max_length=1000)
+    proof_text: str | None = Field(None, max_length=5000)
 
     @field_validator("status")
     @classmethod
     def validate_status(cls, v: str) -> str:
         # 'active' is allowed so follow-up owners can reply "In Progress / Not yet"
-        # without changing status — the handler treats active→active as an acknowledgement.
-        allowed = {"done", "blocked", "cancelled", "active"}
+        # 'done_pending_review' is used when follow-up owner submits proof
+        allowed = {"done", "done_pending_review", "blocked", "cancelled", "active"}
         if v not in allowed:
             raise ValueError(f"Invalid status. Must be one of: {allowed}")
         return v
@@ -132,6 +135,9 @@ class TokenValidationResponse(BaseModel):
     current_status: str
     is_expired: bool
     is_revoked: bool
+    task_type: str = "task"
+    trigger_condition: str | None = None
+    expected_outcome: str | None = None
 
 
 # ── Task list response ─────────────────────────────────────────────────────────

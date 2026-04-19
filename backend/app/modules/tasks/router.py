@@ -1,11 +1,11 @@
 """Tasks router — authenticated endpoints + public token-gated endpoints."""
 
-from __future__ import annotations
-
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -26,6 +26,7 @@ from app.modules.tasks.schemas import (
 
 router = APIRouter(tags=["tasks"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
+_limiter = Limiter(key_func=get_remote_address)
 
 
 # ── Meeting-scoped task endpoints ──────────────────────────────────────────────
@@ -85,9 +86,11 @@ async def approve_all_tasks(
     response_model=TokenValidationResponse,
     tags=["tasks", "public"],
 )
+@_limiter.limit("30/minute")
 async def validate_task_token(
+    request: Request,
     token: str = Query(..., description="Secure task token from email"),
-    db: DbDep = None,
+    db: AsyncSession = Depends(get_db),
 ) -> TokenValidationResponse:
     """Frontend calls this to show task info before the user clicks confirm.
 
@@ -127,6 +130,9 @@ async def validate_task_token(
         current_status=task.status,
         is_expired=False,
         is_revoked=False,
+        task_type=task.task_type,
+        trigger_condition=task.trigger_condition,
+        expected_outcome=task.expected_outcome,
     )
 
 
@@ -135,10 +141,12 @@ async def validate_task_token(
     response_model=TaskResponse,
     tags=["tasks", "public"],
 )
+@_limiter.limit("20/minute")
 async def apply_task_token_update(
+    request: Request,
     token: str = Query(..., description="Secure task token from email"),
-    body: SecureTokenStatusUpdate = ...,
-    db: DbDep = None,
+    body: SecureTokenStatusUpdate = Body(...),
+    db: AsyncSession = Depends(get_db),
 ) -> TaskResponse:
     """No-login task status update via secure email link.
 
@@ -150,8 +158,15 @@ async def apply_task_token_update(
         token,
         new_status=body.status,
         comment=body.comment,
+        proof_text=body.proof_text,
     )
     await db.commit()
+
+    # Fire-and-forget notification when proof is submitted for review
+    if body.status == "done_pending_review":
+        from app.jobs.email_tasks import notify_proof_submitted  # noqa: PLC0415
+        notify_proof_submitted.delay(str(task.task_id))
+
     return TaskResponse.from_orm_with_label(task)
 
 

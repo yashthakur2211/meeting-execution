@@ -47,8 +47,8 @@ interface UpdatePayload {
 export function useUpdateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ taskId, ...data }: UpdatePayload) =>
-      tasksApi.update(taskId, data).then((r) => r.data),
+    mutationFn: ({ taskId, meetingId: _mid, due_date, ...rest }: UpdatePayload) =>
+      tasksApi.update(taskId, { ...rest, due_date: due_date ?? undefined }).then((r) => r.data),
     onSuccess: (_, { meetingId }) => {
       qc.invalidateQueries({ queryKey: taskKeys.list(meetingId) })
     },
@@ -68,7 +68,7 @@ export function useApproveTask(meetingId: string) {
 export function useApproveAllTasks(meetingId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (minConfidence = 0.6) =>
+    mutationFn: (minConfidence: number = 0.6) =>
       tasksApi.approveAll(meetingId, minConfidence).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: taskKeys.list(meetingId) })

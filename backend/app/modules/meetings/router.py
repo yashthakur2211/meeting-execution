@@ -4,7 +4,9 @@ import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
@@ -24,6 +26,7 @@ from app.modules.attendance.service import (
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.schemas import (
     CreateMeetingRequest,
+    DispatchOptions,
     MeetingListResponse,
     MeetingResponse,
     MeetingStatusResponse,
@@ -41,6 +44,8 @@ from app.modules.recordings.service import create_recording
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
+
+_limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("", response_model=MeetingResponse, status_code=status.HTTP_201_CREATED)
@@ -350,6 +355,157 @@ async def get_summary(
 
 
 @router.get(
+    "/{meeting_id}/summary/report",
+    status_code=status.HTTP_200_OK,
+)
+@_limiter.limit("5/minute")
+async def get_summary_report(
+    request: Request,
+    meeting_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> dict:
+    """Generate and return a rich HTML meeting report.
+
+    Fetches all meeting data (tasks, attendees, transcript), calls GPT-4.1
+    with the Meeting Analyst prompt to generate narrative prose and structured
+    next-steps, then fills the HTML report template with both DB data and
+    GPT-generated content.
+
+    Returns: {"html": "<complete standalone HTML>"}
+    """
+    from sqlalchemy import select  # noqa: PLC0415
+    import json as _json  # noqa: PLC0415
+
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+    from app.modules.attendance.models import Attendance  # noqa: PLC0415
+    from app.modules.transcripts.models import TranscriptSegment  # noqa: PLC0415
+    from app.integrations.azure_openai.client import azure_openai_client  # noqa: PLC0415
+    from app.integrations.azure_openai.summary_prompts import (  # noqa: PLC0415
+        SUMMARY_SYSTEM_PROMPT,
+        build_summary_user_prompt,
+    )
+    from app.modules.summaries.report_builder import build_report_html  # noqa: PLC0415
+
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
+
+    # ── Load tasks ─────────────────────────────────────────────────────────────
+    task_result = await db.execute(
+        select(Task).where(Task.meeting_id == meeting_id).order_by(Task.created_at)
+    )
+    task_rows = task_result.scalars().all()
+    tasks = [
+        {
+            "description": t.description,
+            "assignee_email": t.assignee_email,
+            "due_date": t.due_date.isoformat() if t.due_date else None,
+            "priority": t.priority,
+            "status": t.status,
+            "confidence": float(t.confidence) if t.confidence is not None else None,
+            "is_overdue": t.is_overdue if hasattr(t, "is_overdue") else False,
+        }
+        for t in task_rows
+    ]
+
+    # ── Load attendees ─────────────────────────────────────────────────────────
+    att_result = await db.execute(
+        select(Attendance).where(Attendance.meeting_id == meeting_id)
+    )
+    attendee_rows = att_result.scalars().all()
+    attendees = [{"name": a.name, "email": a.email} for a in attendee_rows]
+
+    # ── Load transcript (first 200 segments → formatted string) ───────────────
+    seg_result = await db.execute(
+        select(TranscriptSegment)
+        .where(TranscriptSegment.meeting_id == meeting_id)
+        .order_by(TranscriptSegment.start_time)
+        .limit(200)
+    )
+    segments = seg_result.scalars().all()
+    transcript_lines = []
+    for seg in segments:
+        speaker = seg.speaker_label or "Speaker"
+        st = float(seg.start_time or 0)
+        mins = int(st // 60)
+        secs = int(st % 60)
+        timestamp = f"{mins:02d}:{secs:02d}"
+        transcript_lines.append(f"[{timestamp}] {speaker}: {seg.text}")
+    formatted_transcript = "\n".join(transcript_lines)
+
+    # ── Call GPT-4.1 for rich summary prose ───────────────────────────────────
+    gpt_data: dict = {}
+    if formatted_transcript or tasks:
+        user_prompt = build_summary_user_prompt(
+            transcript=formatted_transcript,
+            tasks=tasks,
+            attendees=attendees,
+            meeting_title=meeting.title,
+            meeting_status=meeting.status,
+        )
+        try:
+            from app.config.settings import settings as _settings  # noqa: PLC0415
+            from openai import AsyncAzureOpenAI  # noqa: PLC0415
+            _client = AsyncAzureOpenAI(
+                azure_endpoint=_settings.AZURE_OPENAI_ENDPOINT,
+                api_key=_settings.AZURE_OPENAI_KEY,
+                api_version=_settings.AZURE_OPENAI_API_VERSION,
+            )
+            response = await _client.chat.completions.create(
+                model=_settings.AZURE_OPENAI_DEPLOYMENT,
+                messages=[
+                    {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.3,
+                max_tokens=3000,
+            )
+            raw = response.choices[0].message.content or "{}"
+            gpt_data = _json.loads(raw)
+        except Exception as exc:
+            # Fall back to minimal data if GPT call fails
+            from app.core.logging import get_logger  # noqa: PLC0415
+            log = get_logger(__name__)
+            log.warning("summary_report.gpt_failed", error=str(exc))
+            gpt_data = {
+                "meeting_subtitle": f"{meeting.status.replace('_', ' ').title()} meeting",
+                "ai_summary_paragraph": (
+                    f"This meeting ({meeting.title}) has been processed. "
+                    f"{len(tasks)} action item(s) were extracted."
+                ),
+                "key_outcome_one_line": f"{len(tasks)} tasks assigned to team members.",
+                "pipeline_status": {
+                    "recording": "Completed",
+                    "transcription": "Completed",
+                    "speaker_id": "Completed",
+                    "extraction": f"Completed · {len(tasks)} tasks",
+                    "email": "Not yet dispatched",
+                },
+                "enriched_decisions": [],
+                "next_steps": {"immediate": [], "this_week": [], "follow_ups": []},
+                "deliverables": [],
+                "transcript_highlights": [],
+            }
+
+    # ── Build meeting dict for template ───────────────────────────────────────
+    meeting_dict = {
+        "title": meeting.title,
+        "status": meeting.status,
+        "created_at": meeting.created_at.isoformat() if hasattr(meeting, "created_at") and meeting.created_at else "",
+    }
+
+    html_content = build_report_html(
+        meeting=meeting_dict,
+        tasks=tasks,
+        attendees=attendees,
+        gpt_data=gpt_data,
+    )
+
+    return {"html": html_content}
+
+
+@router.get(
     "/{meeting_id}/insights",
     status_code=status.HTTP_200_OK,
 )
@@ -552,16 +708,16 @@ async def add_attendees(
 )
 async def dispatch_emails(
     meeting_id: uuid.UUID,
+    options: DispatchOptions,
     current_user: CurrentUser,
     db: DbDep,
 ) -> dict:
-    """Dispatch task-assignment emails to all approved-task assignees.
+    """Dispatch emails based on selected options.
 
-    Enqueues a Celery job that:
-    - Groups APPROVED tasks by assignee email
-    - Generates a secure per-task token
-    - Sends a personalised HTML email with done/blocked links
-    - Sets task status → ACTIVE and meeting status → ACTIVE
+    Enqueues a Celery job that handles:
+    - Personalised task-assignment emails per assignee (send_tasks / send_followups)
+    - Meeting summary email to all attendees (send_summary)
+    - Full meeting report email to organizer (send_report)
 
     Returns 202 immediately. Poll ``GET /meetings/{id}/status`` until
     status reaches ``active``.
@@ -581,7 +737,7 @@ async def dispatch_emails(
     from app.core.celery_app import celery_app  # noqa: PLC0415
     celery_app.send_task(
         "app.jobs.email_tasks.dispatch_task_emails",
-        args=[str(meeting_id)],
+        args=[str(meeting_id), options.model_dump()],
         queue="email",
     )
 

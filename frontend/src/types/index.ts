@@ -74,6 +74,7 @@ export type TaskStatus =
   | 'approved'
   | 'active'
   | 'done'
+  | 'done_pending_review'
   | 'blocked'
   | 'cancelled'
 
@@ -96,6 +97,8 @@ export interface Task {
   expected_outcome: string | null
   status: TaskStatus
   is_overdue: boolean
+  proof_text: string | null
+  proof_submitted_at: string | null
   created_at: string
 }
 
@@ -130,6 +133,9 @@ export interface TokenValidationResponse {
   current_status: TaskStatus
   is_expired: boolean
   is_revoked: boolean
+  task_type: 'task' | 'follow_up'
+  trigger_condition: string | null
+  expected_outcome: string | null
 }
 
 // ── UI helpers ─────────────────────────────────────────────────────────────────
