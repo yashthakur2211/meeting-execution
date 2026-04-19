@@ -4,6 +4,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { queryClient } from '@/lib/queryClient'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { Layout } from '@/components/Layout'
+import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { DashboardPage } from '@/pages/DashboardPage'
@@ -11,20 +12,23 @@ import { MeetingsPage } from '@/pages/MeetingsPage'
 import { NewMeetingPage } from '@/pages/NewMeetingPage'
 import { MeetingDetailPage } from '@/pages/MeetingDetailPage'
 import { TaskUpdatePage } from '@/pages/TaskUpdatePage'
+import { VerifyEmailPage } from '@/pages/VerifyEmailPage'
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          {/* ── Public routes ─────────────────────────────────────────── */}
+          {/* ── Public marketing routes ───────────────────────────────────── */}
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
           {/* Public token-gated task update page (no login required) */}
           <Route path="/tasks/update" element={<TaskUpdatePage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* ── Protected routes (require login) ──────────────────────── */}
+          {/* ── Protected routes (require login) ──────────────────────────── */}
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
@@ -37,8 +41,6 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* Root redirect */}
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>

@@ -65,3 +65,10 @@ _STATUS_PROGRESS: dict[str, int] = {
 
 def status_to_progress(status: str) -> int:
     return _STATUS_PROGRESS.get(status, 0)
+
+
+class DispatchOptions(BaseModel):
+    send_tasks: bool = True
+    send_followups: bool = False
+    send_summary: bool = False
+    send_report: bool = False

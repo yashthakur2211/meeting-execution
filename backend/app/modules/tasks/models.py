@@ -48,6 +48,12 @@ class Task(Base):
         index=True,
     )
     is_overdue: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Proof-of-completion fields (follow_up tasks)
+    proof_text: Mapped[str | None] = mapped_column(Text)
+    proof_submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Scheduling metadata
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.user_id", ondelete="SET NULL"),
     )

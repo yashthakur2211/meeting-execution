@@ -7,6 +7,21 @@ import { Badge } from '@/components/ui/Badge'
 import { clsx } from 'clsx'
 import type { Attendee, Task } from '@/types'
 
+// ── Timeline quick-pick helper ─────────────────────────────────────────────────
+
+const TIMELINE_OPTIONS = [
+  { label: '3 h',  hours: 3 },
+  { label: '6 h',  hours: 6 },
+  { label: '3 d',  hours: 72 },
+  { label: '6 d',  hours: 144 },
+  { label: '1 wk', hours: 168 },
+] as const
+
+function hoursToDateString(hours: number): string {
+  const d = new Date(Date.now() + hours * 3_600_000)
+  return d.toISOString().split('T')[0] // YYYY-MM-DD
+}
+
 interface Props {
   task:      Task
   meetingId: string
@@ -48,7 +63,7 @@ export function TaskEditModal({ task, meetingId, attendees = [], onClose }: Prop
   const [emailError, setEmailError] = useState('')
   const emailInputRef = useRef<HTMLInputElement>(null)
 
-  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, formState: { errors, isDirty } } = useForm<FormData>({
     defaultValues: {
       description: task.description,
       due_date:    task.due_date ?? '',
@@ -173,6 +188,27 @@ export function TaskEditModal({ task, meetingId, attendees = [], onClose }: Prop
                     {task.expected_outcome}
                   </p>
                 )}
+              </div>
+            )}
+
+            {/* Timeline quick-pick (follow-ups only, when not yet approved) */}
+            {task.task_type === 'follow_up' && canApprove && (
+              <div>
+                <p className="mb-2 text-xs font-medium text-slate-500">
+                  Quick-set deadline <span className="font-normal text-slate-400">(from now)</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {TIMELINE_OPTIONS.map(({ label, hours }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setValue('due_date', hoursToDateString(hours), { shouldDirty: true })}
+                      className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 transition-colors"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

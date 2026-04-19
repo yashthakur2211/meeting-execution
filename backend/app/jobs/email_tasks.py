@@ -45,131 +45,215 @@ def _build_token_url(frontend_url: str, token: str, status: str) -> str:
 
 # ── Async core: dispatch ───────────────────────────────────────────────────────
 
-async def _do_dispatch(meeting_id: str) -> dict:
+async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
     from sqlalchemy import select  # noqa: PLC0415
 
-    from app.common.enums import TaskStatus  # noqa: PLC0415
+    from app.common.enums import MeetingStatus, TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
     from app.integrations.email.client import EmailMessage, email_client  # noqa: PLC0415
-    from app.integrations.email.templates import render_task_assignment  # noqa: PLC0415
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_meeting_report,
+        render_meeting_summary,
+        render_task_assignment,
+    )
+    from app.modules.attendance.models import Attendance  # noqa: PLC0415
+    from app.modules.auth.models import User  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
     from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
+
+    opts = options or {}
+    send_tasks     = opts.get("send_tasks", True)
+    send_followups = opts.get("send_followups", False)
+    send_summary   = opts.get("send_summary", False)
+    send_report    = opts.get("send_report", False)
 
     mid = uuid.UUID(meeting_id)
     sent_count = 0
     skipped_count = 0
 
     async with AsyncSessionLocal() as db:
-        # Load meeting for title + organizer name
-        meeting_result = await db.execute(
-            select(Meeting).where(Meeting.meeting_id == mid)
-        )
+        meeting_result = await db.execute(select(Meeting).where(Meeting.meeting_id == mid))
         meeting = meeting_result.scalar_one()
 
-        # Load organizer name
-        from app.modules.auth.models import User  # noqa: PLC0415
-        org_result = await db.execute(
-            select(User).where(User.user_id == meeting.organizer_id)
-        )
+        org_result = await db.execute(select(User).where(User.user_id == meeting.organizer_id))
         organizer = org_result.scalar_one_or_none()
         organizer_name = organizer.name if organizer else "Your Meeting Organizer"
+        organizer_email = organizer.email if organizer else None
 
-        # Load all APPROVED tasks with an assignee email
-        tasks_result = await db.execute(
-            select(Task).where(
-                Task.meeting_id == mid,
-                Task.status == TaskStatus.APPROVED.value,
-                Task.assignee_email.isnot(None),
-            )
-        )
-        tasks = tasks_result.scalars().all()
-
-        if not tasks:
-            log.info("dispatch.no_tasks", meeting_id=meeting_id)
-            return {"sent": 0, "skipped": 0}
-
-        # Build email → name lookup from the attendee list (name always beats email-derived)
-        from app.modules.attendance.models import Attendance  # noqa: PLC0415
-        att_result = await db.execute(
-            select(Attendance).where(Attendance.meeting_id == mid)
-        )
+        att_result = await db.execute(select(Attendance).where(Attendance.meeting_id == mid))
+        attendees = att_result.scalars().all()
         attendee_name_map: dict[str, str] = {
-            a.email.lower(): a.name
-            for a in att_result.scalars().all()
-            if a.name
+            a.email.lower(): a.name for a in attendees if a.name
         }
 
-        # Group tasks by assignee email (supports comma-separated multi-assignee)
-        grouped: dict[str, list[Task]] = defaultdict(list)
-        for task in tasks:
-            emails = [e.strip() for e in (task.assignee_email or "").split(",") if e.strip()]
-            for email_addr in emails:
-                grouped[email_addr].append(task)
-
-        # Send one email per assignee (each containing all their tasks)
-        for email_addr, assignee_tasks in grouped.items():
-            task_data = []
-            for task in assignee_tasks:
-                # Generate a fresh secure token per task-assignee pair
-                token_obj = await generate_task_token(db, task.task_id)
-                token = token_obj.token
-
-                task_data.append({
-                    "description": task.description,
-                    "due_date": task.due_date.isoformat() if task.due_date else None,
-                    "done_url": _build_token_url(settings.FRONTEND_URL, token, "done"),
-                    "blocked_url": _build_token_url(settings.FRONTEND_URL, token, "blocked"),
-                })
-
-            # Use real attendee name if available; fall back to email-derived display name
-            assignee_name = (
-                attendee_name_map.get(email_addr.lower())
-                or email_addr.split("@")[0].replace(".", " ").title()
+        # ── Task assignment emails ──────────────────────────────────────────────
+        if send_tasks or send_followups:
+            tasks_result = await db.execute(
+                select(Task).where(
+                    Task.meeting_id == mid,
+                    Task.status == TaskStatus.APPROVED.value,
+                    Task.assignee_email.isnot(None),
+                )
             )
+            all_tasks = tasks_result.scalars().all()
 
-            html, plain = render_task_assignment(
-                assignee_name=assignee_name,
-                meeting_title=meeting.title,
-                tasks=task_data,
+            # Filter by type based on options
+            selected_tasks = [
+                t for t in all_tasks
+                if (send_tasks and t.task_type != "follow_up")
+                or (send_followups and t.task_type == "follow_up")
+            ]
+
+            # Group by assignee
+            grouped: dict[str, list[Task]] = defaultdict(list)
+            for task in selected_tasks:
+                for email_addr in [e.strip() for e in (task.assignee_email or "").split(",") if e.strip()]:
+                    grouped[email_addr].append(task)
+
+            for email_addr, assignee_tasks in grouped.items():
+                task_data = []
+                for task in assignee_tasks:
+                    token_obj = await generate_task_token(db, task.task_id)
+                    token = token_obj.token
+                    done_status = "done_pending_review" if task.task_type == "follow_up" else "done"
+                    task_data.append({
+                        "description": task.description,
+                        "due_date": task.due_date.isoformat() if task.due_date else None,
+                        "priority": task.priority,
+                        "context": task.context,
+                        "done_url": _build_token_url(settings.FRONTEND_URL, token, done_status),
+                        "blocked_url": _build_token_url(settings.FRONTEND_URL, token, "blocked"),
+                        "is_follow_up": task.task_type == "follow_up",
+                        "trigger_condition": task.trigger_condition,
+                        "expected_outcome": task.expected_outcome,
+                    })
+
+                assignee_name = (
+                    attendee_name_map.get(email_addr.lower())
+                    or email_addr.split("@")[0].replace(".", " ").title()
+                )
+                html, plain = render_task_assignment(
+                    assignee_name=assignee_name,
+                    meeting_title=meeting.title,
+                    tasks=task_data,
+                    organizer_name=organizer_name,
+                    frontend_url=settings.FRONTEND_URL,
+                )
+
+                try:
+                    await email_client.send(
+                        EmailMessage(
+                            to=email_addr,
+                            subject=_safe_header(f"Action items from: {meeting.title}"),
+                            html=html,
+                            text=plain,
+                            from_name=settings.EMAIL_FROM_NAME,
+                            from_email=settings.EMAIL_FROM,
+                        )
+                    )
+                    for task in assignee_tasks:
+                        task.status = TaskStatus.ACTIVE.value
+                    sent_count += 1
+                    log.info("dispatch.sent", to=email_addr, tasks=len(assignee_tasks), meeting_id=meeting_id)
+                except Exception as exc:
+                    skipped_count += 1
+                    log.error("dispatch.send_failed", to=email_addr, error=str(exc), meeting_id=meeting_id)
+
+        # ── Meeting summary email → all attendees ───────────────────────────────
+        if send_summary:
+            from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+            summary_result = await db.execute(
+                select(MeetingSummary).where(MeetingSummary.meeting_id == mid)
+            )
+            summary = summary_result.scalar_one_or_none()
+            summary_content = summary.content if summary else None
+
+            if summary_content:
+                recipients = [a for a in attendees if a.email]
+                for att in recipients:
+                    att_name = att.name or att.email.split("@")[0].replace(".", " ").title()
+                    html, plain = render_meeting_summary(
+                        attendee_name=att_name,
+                        meeting_title=meeting.title,
+                        summary_content=summary_content,
+                        organizer_name=organizer_name,
+                        frontend_url=settings.FRONTEND_URL,
+                    )
+                    try:
+                        await email_client.send(
+                            EmailMessage(
+                                to=att.email,
+                                subject=_safe_header(f"Meeting summary: {meeting.title}"),
+                                html=html,
+                                text=plain,
+                                from_name=settings.EMAIL_FROM_NAME,
+                                from_email=settings.EMAIL_FROM,
+                            )
+                        )
+                        sent_count += 1
+                        log.info("dispatch.summary_sent", to=att.email, meeting_id=meeting_id)
+                    except Exception as exc:
+                        skipped_count += 1
+                        log.error("dispatch.summary_failed", to=att.email, error=str(exc))
+            else:
+                log.warning("dispatch.no_summary", meeting_id=meeting_id)
+
+        # ── Full meeting report → organizer only ────────────────────────────────
+        if send_report and organizer_email:
+            from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+            summary_result = await db.execute(
+                select(MeetingSummary).where(MeetingSummary.meeting_id == mid)
+            )
+            summary = summary_result.scalar_one_or_none()
+            summary_content = summary.content if summary else None
+
+            all_tasks_result = await db.execute(
+                select(Task).where(Task.meeting_id == mid)
+            )
+            all_tasks_for_report = all_tasks_result.scalars().all()
+            report_tasks = [
+                {
+                    "description": t.description,
+                    "assignee_email": t.assignee_email,
+                    "due_date": t.due_date.isoformat() if t.due_date else None,
+                    "priority": t.priority,
+                    "context": t.context,
+                    "status": t.status,
+                    "task_type": t.task_type,
+                    "trigger_condition": t.trigger_condition,
+                    "expected_outcome": t.expected_outcome,
+                }
+                for t in all_tasks_for_report
+            ]
+
+            html, plain = render_meeting_report(
                 organizer_name=organizer_name,
+                meeting_title=meeting.title,
+                summary_content=summary_content,
+                tasks=report_tasks,
                 frontend_url=settings.FRONTEND_URL,
             )
-
             try:
                 await email_client.send(
                     EmailMessage(
-                        to=email_addr,
-                        subject=_safe_header(f"Action items from: {meeting.title}"),
+                        to=organizer_email,
+                        subject=_safe_header(f"Full meeting report: {meeting.title}"),
                         html=html,
                         text=plain,
                         from_name=settings.EMAIL_FROM_NAME,
                         from_email=settings.EMAIL_FROM,
                     )
                 )
-                # Mark tasks as ACTIVE (email delivered, tracking starts)
-                for task in assignee_tasks:
-                    task.status = TaskStatus.ACTIVE.value
                 sent_count += 1
-                log.info(
-                    "dispatch.sent",
-                    to=email_addr,
-                    tasks=len(assignee_tasks),
-                    meeting_id=meeting_id,
-                )
+                log.info("dispatch.report_sent", to=organizer_email, meeting_id=meeting_id)
             except Exception as exc:
                 skipped_count += 1
-                log.error(
-                    "dispatch.send_failed",
-                    to=email_addr,
-                    error=str(exc),
-                    meeting_id=meeting_id,
-                )
+                log.error("dispatch.report_failed", to=organizer_email, error=str(exc))
 
-        # Update meeting status → ACTIVE once emails are sent
-        if sent_count > 0:
-            from app.common.enums import MeetingStatus  # noqa: PLC0415
+        # Mark meeting ACTIVE once task emails sent
+        if sent_count > 0 and (send_tasks or send_followups):
             meeting.status = MeetingStatus.ACTIVE.value
 
         await db.commit()
@@ -392,10 +476,10 @@ async def _do_send_followup_reminders() -> dict:
     default_retry_delay=60,
     queue="email",
 )
-def dispatch_task_emails(self, meeting_id: str) -> dict:
-    """Send personalised task-assignment emails to all approved-task assignees."""
+def dispatch_task_emails(self, meeting_id: str, options: dict | None = None) -> dict:
+    """Send emails according to dispatch options (tasks, follow-ups, summary, report)."""
     try:
-        result = _run_async(_do_dispatch(meeting_id))
+        result = _run_async(_do_dispatch(meeting_id, options))
         log.info("dispatch.complete", meeting_id=meeting_id, **result)
         return result
     except Exception as exc:
@@ -422,6 +506,283 @@ def send_reminder_emails(days_before: int = 1) -> dict:
         raise
 
 
+# ── Async core: halftime reminders ────────────────────────────────────────────
+
+async def _do_send_followup_halftime_reminders() -> dict:
+    """Send halftime reminder for follow-up tasks where half the deadline has elapsed."""
+    from datetime import date, datetime, timezone  # noqa: PLC0415
+
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from app.common.enums import TaskStatus  # noqa: PLC0415
+    from app.config.settings import settings  # noqa: PLC0415
+    from app.core.database import AsyncSessionLocal  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage, email_client  # noqa: PLC0415
+    from app.integrations.email.templates import render_followup_halftime_reminder  # noqa: PLC0415
+    from app.modules.meetings.models import Meeting  # noqa: PLC0415
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+    from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
+
+    now = datetime.now(timezone.utc)
+    today = date.today()
+    sent_count = 0
+
+    async with AsyncSessionLocal() as db:
+        # ACTIVE follow-up tasks with a due_date that haven't had a halftime reminder sent
+        tasks_result = await db.execute(
+            select(Task).where(
+                Task.task_type == "follow_up",
+                Task.status == TaskStatus.ACTIVE.value,
+                Task.due_date.isnot(None),
+                Task.reminder_sent_at.is_(None),
+                Task.assignee_email.isnot(None),
+            )
+        )
+        tasks = tasks_result.scalars().all()
+
+        eligible = []
+        for task in tasks:
+            if not task.due_date:
+                continue
+            # created_at may be naive (DB server_default now()) — treat as UTC
+            created = task.created_at
+            if created.tzinfo is None:
+                from datetime import timezone as _tz  # noqa: PLC0415
+                created = created.replace(tzinfo=_tz.utc)
+            from datetime import datetime as _dt  # noqa: PLC0415
+            due_dt = _dt.combine(task.due_date, _dt.min.time()).replace(tzinfo=_tz.utc)
+            halfway = created + (due_dt - created) / 2
+            if now >= halfway:
+                eligible.append(task)
+
+        if not eligible:
+            log.info("followup_halftime.no_tasks")
+            return {"sent": 0}
+
+        by_meeting: dict[uuid.UUID, list[Task]] = defaultdict(list)
+        for task in eligible:
+            by_meeting[task.meeting_id].append(task)
+
+        for meeting_id_val, meeting_tasks in by_meeting.items():
+            meeting_result = await db.execute(
+                select(Meeting).where(Meeting.meeting_id == meeting_id_val)
+            )
+            meeting = meeting_result.scalar_one_or_none()
+            if not meeting:
+                continue
+
+            grouped: dict[str, list[Task]] = defaultdict(list)
+            for task in meeting_tasks:
+                for email_addr in [e.strip() for e in (task.assignee_email or "").split(",") if e.strip()]:
+                    grouped[email_addr].append(task)
+
+            for email_addr, assignee_tasks in grouped.items():
+                task_data = []
+                for task in assignee_tasks:
+                    token_obj = await generate_task_token(db, task.task_id)
+                    token = token_obj.token
+                    done_status = "done_pending_review"
+                    task_data.append({
+                        "description": task.description,
+                        "due_date": task.due_date.isoformat() if task.due_date else None,
+                        "trigger_condition": task.trigger_condition,
+                        "expected_outcome": task.expected_outcome,
+                        "done_url": _build_token_url(settings.FRONTEND_URL, token, done_status),
+                        "blocked_url": _build_token_url(settings.FRONTEND_URL, token, "blocked"),
+                    })
+                    task.reminder_sent_at = now
+
+                assignee_name = email_addr.split("@")[0].replace(".", " ").title()
+                html, plain = render_followup_halftime_reminder(
+                    assignee_name=assignee_name,
+                    meeting_title=meeting.title,
+                    tasks=task_data,
+                    frontend_url=settings.FRONTEND_URL,
+                )
+
+                try:
+                    await email_client.send(
+                        EmailMessage(
+                            to=email_addr,
+                            subject=_safe_header(f"Halfway reminder: follow-up due soon — {meeting.title}"),
+                            html=html,
+                            text=plain,
+                            from_name=settings.EMAIL_FROM_NAME,
+                            from_email=settings.EMAIL_FROM,
+                        )
+                    )
+                    sent_count += 1
+                    log.info("followup_halftime.sent", to=email_addr, meeting_id=str(meeting_id_val))
+                except Exception as exc:
+                    log.error("followup_halftime.send_failed", to=email_addr, error=str(exc))
+
+        await db.commit()
+
+    return {"sent": sent_count}
+
+
+# ── Async core: escalate overdue follow-ups to organizer ──────────────────────
+
+async def _do_escalate_overdue_followups() -> dict:
+    """Email meeting organizer when a follow-up task is overdue and not yet escalated."""
+    from sqlalchemy import select  # noqa: PLC0415
+    from datetime import datetime, timezone  # noqa: PLC0415
+
+    from app.common.enums import TaskStatus  # noqa: PLC0415
+    from app.config.settings import settings  # noqa: PLC0415
+    from app.core.database import AsyncSessionLocal  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage, email_client  # noqa: PLC0415
+    from app.integrations.email.templates import render_followup_escalation  # noqa: PLC0415
+    from app.modules.auth.models import User  # noqa: PLC0415
+    from app.modules.meetings.models import Meeting  # noqa: PLC0415
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+
+    now = datetime.now(timezone.utc)
+    sent_count = 0
+
+    async with AsyncSessionLocal() as db:
+        tasks_result = await db.execute(
+            select(Task).where(
+                Task.task_type == "follow_up",
+                Task.status == TaskStatus.ACTIVE.value,
+                Task.is_overdue.is_(True),
+                Task.escalated_at.is_(None),
+                Task.assignee_email.isnot(None),
+            )
+        )
+        tasks = tasks_result.scalars().all()
+
+        if not tasks:
+            log.info("followup_escalation.no_tasks")
+            return {"sent": 0}
+
+        by_meeting: dict[uuid.UUID, list[Task]] = defaultdict(list)
+        for task in tasks:
+            by_meeting[task.meeting_id].append(task)
+
+        for meeting_id_val, meeting_tasks in by_meeting.items():
+            meeting_result = await db.execute(
+                select(Meeting).where(Meeting.meeting_id == meeting_id_val)
+            )
+            meeting = meeting_result.scalar_one_or_none()
+            if not meeting:
+                continue
+
+            org_result = await db.execute(
+                select(User).where(User.user_id == meeting.organizer_id)
+            )
+            organizer = org_result.scalar_one_or_none()
+            if not organizer or not organizer.email:
+                continue
+
+            task_data = [
+                {
+                    "description": t.description,
+                    "assignee_email": t.assignee_email,
+                    "due_date": t.due_date.isoformat() if t.due_date else None,
+                    "trigger_condition": t.trigger_condition,
+                    "expected_outcome": t.expected_outcome,
+                }
+                for t in meeting_tasks
+            ]
+            html, plain = render_followup_escalation(
+                organizer_name=organizer.name or "Meeting Organizer",
+                meeting_title=meeting.title,
+                tasks=task_data,
+                frontend_url=settings.FRONTEND_URL,
+            )
+
+            try:
+                await email_client.send(
+                    EmailMessage(
+                        to=organizer.email,
+                        subject=_safe_header(f"Escalation: overdue follow-ups — {meeting.title}"),
+                        html=html,
+                        text=plain,
+                        from_name=settings.EMAIL_FROM_NAME,
+                        from_email=settings.EMAIL_FROM,
+                    )
+                )
+                for task in meeting_tasks:
+                    task.escalated_at = now
+                sent_count += 1
+                log.info(
+                    "followup_escalation.sent",
+                    to=organizer.email,
+                    meeting_id=str(meeting_id_val),
+                    tasks=len(meeting_tasks),
+                )
+            except Exception as exc:
+                log.error("followup_escalation.send_failed", to=organizer.email, error=str(exc))
+
+        await db.commit()
+
+    return {"sent": sent_count}
+
+
+# ── Async core: notify organizer of submitted proof ───────────────────────────
+
+async def _do_notify_proof_submitted(task_id: str) -> dict:
+    """Email organizer when an assignee submits proof for a follow-up task."""
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from app.config.settings import settings  # noqa: PLC0415
+    from app.core.database import AsyncSessionLocal  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage, email_client  # noqa: PLC0415
+    from app.integrations.email.templates import render_proof_submitted  # noqa: PLC0415
+    from app.modules.auth.models import User  # noqa: PLC0415
+    from app.modules.meetings.models import Meeting  # noqa: PLC0415
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+
+    tid = uuid.UUID(task_id)
+
+    async with AsyncSessionLocal() as db:
+        task_result = await db.execute(select(Task).where(Task.task_id == tid))
+        task = task_result.scalar_one_or_none()
+        if not task:
+            return {"sent": 0}
+
+        meeting_result = await db.execute(
+            select(Meeting).where(Meeting.meeting_id == task.meeting_id)
+        )
+        meeting = meeting_result.scalar_one_or_none()
+        if not meeting:
+            return {"sent": 0}
+
+        org_result = await db.execute(
+            select(User).where(User.user_id == meeting.organizer_id)
+        )
+        organizer = org_result.scalar_one_or_none()
+        if not organizer or not organizer.email:
+            return {"sent": 0}
+
+        html, plain = render_proof_submitted(
+            organizer_name=organizer.name or "Meeting Organizer",
+            meeting_title=meeting.title,
+            task_description=task.description,
+            assignee_email=task.assignee_email or "unknown",
+            proof_text=task.proof_text or "",
+            dashboard_url=f"{settings.FRONTEND_URL}/meetings/{task.meeting_id}",
+        )
+
+        try:
+            await email_client.send(
+                EmailMessage(
+                    to=organizer.email,
+                    subject=_safe_header(f"Proof submitted for review — {meeting.title}"),
+                    html=html,
+                    text=plain,
+                    from_name=settings.EMAIL_FROM_NAME,
+                    from_email=settings.EMAIL_FROM,
+                )
+            )
+            log.info("proof_submitted.sent", to=organizer.email, task_id=task_id)
+            return {"sent": 1}
+        except Exception as exc:
+            log.error("proof_submitted.send_failed", to=organizer.email, error=str(exc))
+            return {"sent": 0}
+
+
 @celery_app.task(
     name="app.jobs.email_tasks.send_followup_reminders",
     queue="email",
@@ -438,4 +799,52 @@ def send_followup_reminders() -> dict:
         return result
     except Exception as exc:
         log.error("followup_reminders.failed", error=str(exc))
+        raise
+
+
+@celery_app.task(
+    name="app.jobs.email_tasks.send_followup_halftime_reminders",
+    queue="email",
+)
+def send_followup_halftime_reminders() -> dict:
+    """Send halftime deadline reminders for ACTIVE follow-up tasks."""
+    try:
+        result = _run_async(_do_send_followup_halftime_reminders())
+        log.info("followup_halftime.complete", **result)
+        return result
+    except Exception as exc:
+        log.error("followup_halftime.failed", error=str(exc))
+        raise
+
+
+@celery_app.task(
+    name="app.jobs.email_tasks.escalate_overdue_followups",
+    queue="email",
+)
+def escalate_overdue_followups() -> dict:
+    """Email meeting organizer for each overdue follow-up that hasn't been escalated yet."""
+    try:
+        result = _run_async(_do_escalate_overdue_followups())
+        log.info("followup_escalation.complete", **result)
+        return result
+    except Exception as exc:
+        log.error("followup_escalation.failed", error=str(exc))
+        raise
+
+
+@celery_app.task(
+    name="app.jobs.email_tasks.notify_proof_submitted",
+    queue="email",
+)
+def notify_proof_submitted(task_id: str) -> dict:
+    """Notify organizer when an assignee submits proof for a follow-up task.
+
+    Called directly (not on a schedule) from the apply_token_status_update endpoint.
+    """
+    try:
+        result = _run_async(_do_notify_proof_submitted(task_id))
+        log.info("proof_submitted.complete", task_id=task_id, **result)
+        return result
+    except Exception as exc:
+        log.error("proof_submitted.failed", task_id=task_id, error=str(exc))
         raise

@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     # ── Redis / Celery ─────────────────────────────────────────────────────
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # ── Firebase ───────────────────────────────────────────────────────────
+    # Same value as VITE_FIREBASE_API_KEY in the frontend .env.local
+    FIREBASE_WEB_API_KEY: str = ""
+
     # ── Azure Speech ───────────────────────────────────────────────────────
     AZURE_SPEECH_KEY: str = ""
     AZURE_SPEECH_REGION: str = "eastus"

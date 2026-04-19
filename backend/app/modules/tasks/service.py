@@ -325,7 +325,12 @@ async def _auto_complete_meeting_if_done(db: AsyncSession, meeting_id: uuid.UUID
     from app.common.enums import MeetingStatus  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
 
-    _TERMINAL = {TaskStatus.DONE.value, TaskStatus.BLOCKED.value, TaskStatus.CANCELLED.value}
+    _TERMINAL = {
+        TaskStatus.DONE.value,
+        TaskStatus.DONE_PENDING_REVIEW.value,
+        TaskStatus.BLOCKED.value,
+        TaskStatus.CANCELLED.value,
+    }
 
     # Count tasks that are still open (not in a terminal state)
     open_count_result = await db.execute(
@@ -365,6 +370,7 @@ async def apply_token_status_update(
     token_str: str,
     new_status: str,
     comment: str | None = None,
+    proof_text: str | None = None,
 ) -> Task:
     """Validate token and update task status (public endpoint path)."""
     token, task = await validate_token(db, token_str)
@@ -373,11 +379,16 @@ async def apply_token_status_update(
     task.status = new_status
     meeting_id = task.meeting_id
 
+    # Save proof of completion when follow-up assignee submits it
+    if new_status == TaskStatus.DONE_PENDING_REVIEW.value and proof_text:
+        task.proof_text = proof_text
+        task.proof_submitted_at = datetime.now(timezone.utc)
+
     history = TaskUpdate(
         task_id=task.task_id,
         old_status=old_status,
         new_status=new_status,
-        comment=comment,
+        comment=comment or proof_text,
         updated_by=task.assignee_email or "token_holder",
     )
     db.add(history)

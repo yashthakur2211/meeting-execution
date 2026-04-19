@@ -56,6 +56,9 @@ class TaskStatus(str, Enum):
     DONE = "done"
     """Assignee marked the task as complete."""
 
+    DONE_PENDING_REVIEW = "done_pending_review"
+    """Assignee submitted proof of completion; awaiting organizer review."""
+
     BLOCKED = "blocked"
     """Assignee is unable to proceed; comment required."""
 

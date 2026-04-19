@@ -130,7 +130,21 @@ export const authApi = {
   refresh: (refreshToken: string) =>
     api.post('/auth/refresh', { refresh_token: refreshToken }),
 
+  /** Revoke the refresh token server-side, then clear local state. */
+  logout: (refreshToken: string) =>
+    api.post('/auth/logout', { refresh_token: refreshToken }),
+
+  verifyEmail: (token: string) =>
+    api.get('/auth/verify-email', { params: { token } }),
+
+  resendVerification: (email: string) =>
+    api.post('/auth/resend-verification', { email }),
+
   me: () => api.get('/auth/me'),
+
+  /** Exchange a Firebase ID token for an app JWT */
+  socialLogin: (data: { firebase_token: string; provider: string }) =>
+    api.post('/auth/social', data),
 }
 
 export const meetingsApi = {
@@ -157,9 +171,12 @@ export const meetingsApi = {
 
   cancel: (id: string) => api.post(`/meetings/${id}/cancel`),
 
-  dispatch: (id: string) => api.post(`/meetings/${id}/dispatch`),
+  dispatch: (id: string, options: { send_tasks: boolean; send_followups: boolean; send_summary: boolean; send_report: boolean }) =>
+    api.post(`/meetings/${id}/dispatch`, options),
 
   getSummary: (id: string) => api.get(`/meetings/${id}/summary`),
+
+  getReport: (id: string) => api.get(`/meetings/${id}/summary/report`),
 
   getInsights: (id: string) => api.get(`/meetings/${id}/insights`),
 

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
+from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.speakers import service
 from app.modules.speakers.schemas import (
     SpeakerMappingResponse,
@@ -36,6 +37,8 @@ async def list_speaker_mappings(
     current_user: CurrentUser,
 ) -> list[SpeakerMappingResponse]:
     """Return all speaker mappings for a meeting (mapped and unmapped)."""
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
     mappings = await service.get_all_mappings(db, meeting_id)
     return [SpeakerMappingResponse.model_validate(m) for m in mappings]
 
@@ -50,15 +53,8 @@ async def get_unmapped_speakers(
 
     The frontend uses this to populate the SpeakerMappingModal dropdowns.
     """
-    # Verify meeting exists
-    from app.modules.meetings.models import Meeting  # noqa: PLC0415
-    from sqlalchemy import select  # noqa: PLC0415
-
-    meeting_result = await db.execute(
-        select(Meeting).where(Meeting.meeting_id == meeting_id)
-    )
-    if not meeting_result.scalar_one_or_none():
-        raise NotFoundError(f"Meeting {meeting_id} not found")
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
 
     unmapped, total = await service.get_unmapped_speakers(db, meeting_id)
 
@@ -82,6 +78,8 @@ async def submit_speaker_mappings(
     When all speakers are resolved, automatically triggers re-extraction
     (sets status back to PROCESSING and fires extract_tasks pipeline).
     """
+    meeting = await get_meeting_or_404(db, meeting_id)
+    await assert_owner(meeting, current_user.user_id)
     mapping_pairs = [(item.speaker_label, str(item.email)) for item in body.mappings]
 
     saved, remaining, re_triggered = await service.submit_mappings(

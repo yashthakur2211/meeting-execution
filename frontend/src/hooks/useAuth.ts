@@ -37,10 +37,9 @@ export function useAuth() {
   // ── Register mutation ──────────────────────────────────────────────────────
   const registerMutation = useMutation({
     mutationFn: (data: RegisterData) => authApi.register(data),
-    onSuccess: (response) => {
-      const { access_token, refresh_token, user: userData } = response.data
-      setAuth(access_token, refresh_token, userData as AuthUser)
-      navigate('/dashboard')
+    onSuccess: () => {
+      // Registration no longer auto-logs in — user must verify email first.
+      // Navigation to the "check your email" state is handled by RegisterPage.
     },
   })
 

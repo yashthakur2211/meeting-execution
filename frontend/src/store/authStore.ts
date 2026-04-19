@@ -49,7 +49,19 @@ export const useAuthStore = create<AuthState>()(
 
       setUser: (user) => set({ user }),
 
-      logout: () => set({ accessToken: null, refreshToken: null, user: null }),
+      logout: () => {
+        // Fire-and-forget: revoke the refresh token server-side.
+        // Import lazily to avoid circular dependency.
+        const refreshToken = get().refreshToken
+        if (refreshToken) {
+          import('@/lib/api').then(({ authApi }) => {
+            authApi.logout(refreshToken).catch(() => {
+              // Ignore — local state is cleared regardless
+            })
+          })
+        }
+        set({ accessToken: null, refreshToken: null, user: null })
+      },
 
       isAuthenticated: () => Boolean(get().accessToken && get().user),
 

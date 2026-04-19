@@ -1,36 +1,37 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { formatDistanceToNow } from 'date-fns'
+import { motion, AnimatePresence } from 'framer-motion'
+import { format, formatDistanceToNow } from 'date-fns'
+import {
+  Plus, Search, ChevronRight, ChevronLeft, ChevronDown,
+  Calendar as CalendarIcon, Filter,
+} from 'lucide-react'
 import { meetingsApi } from '@/lib/api'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import type { BadgeVariant, MeetingStatus } from '@/types'
 import { clsx } from 'clsx'
+import type { MeetingStatus } from '@/types'
 
-const STATUS_BADGE: Record<MeetingStatus, BadgeVariant> = {
-  pending:               'default',
-  processing:            'info',
-  needs_speaker_mapping: 'warning',
-  needs_review:          'purple',
-  needs_confirmation:    'warning',
-  active:                'success',
-  completed:             'success',
-  processing_failed:     'danger',
-  cancelled:             'default',
+const STATUS_META: Record<MeetingStatus, { label: string; badge: string; dot: string }> = {
+  pending:               { label: 'Pending',       badge: 'bg-gray-100 text-gray-600',          dot: 'bg-gray-400' },
+  processing:            { label: 'Processing',    badge: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200',     dot: 'bg-sky-400 animate-pulse' },
+  needs_speaker_mapping: { label: 'Map Speakers',  badge: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200', dot: 'bg-amber-400' },
+  needs_review:          { label: 'Needs Review',  badge: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200', dot: 'bg-violet-400' },
+  needs_confirmation:    { label: 'Review Tasks',  badge: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200', dot: 'bg-amber-400' },
+  active:                { label: 'Active',        badge: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', dot: 'bg-emerald-400' },
+  completed:             { label: 'Completed',     badge: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200', dot: 'bg-blue-400' },
+  processing_failed:     { label: 'Failed',        badge: 'bg-red-50 text-red-700 ring-1 ring-red-200', dot: 'bg-red-400' },
+  cancelled:             { label: 'Cancelled',     badge: 'bg-gray-100 text-gray-500',          dot: 'bg-gray-300' },
 }
 
-const STATUS_LABEL: Record<MeetingStatus, string> = {
-  pending:               'Pending',
-  processing:            'Processing',
-  needs_speaker_mapping: 'Map Speakers',
-  needs_review:          'Needs Review',
-  needs_confirmation:    'Needs Confirmation',
-  active:                'Active',
-  completed:             'Completed',
-  processing_failed:     'Failed',
-  cancelled:             'Cancelled',
-}
+const STATUS_FILTERS: Array<{ value: string; label: string }> = [
+  { value: 'all',                label: 'All statuses' },
+  { value: 'needs_review',       label: 'Needs Review' },
+  { value: 'needs_confirmation', label: 'Review Tasks' },
+  { value: 'active',             label: 'Active' },
+  { value: 'completed',          label: 'Completed' },
+  { value: 'processing',         label: 'Processing' },
+  { value: 'processing_failed',  label: 'Failed' },
+]
 
 interface MeetingRow {
   meeting_id: string
@@ -39,9 +40,40 @@ interface MeetingRow {
   created_at: string
 }
 
+function MeetingAvatar({ title, idx }: { title: string; idx: number }) {
+  const palettes = [
+    'bg-brand-100 text-brand-700',
+    'bg-violet-100 text-violet-700',
+    'bg-emerald-100 text-emerald-700',
+    'bg-amber-100 text-amber-700',
+    'bg-rose-100 text-rose-700',
+  ]
+  const letters = title.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  return (
+    <div className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold', palettes[idx % palettes.length])}>
+      {letters}
+    </div>
+  )
+}
+
+function SkeletonRow() {
+  return (
+    <tr>
+      {[220, 100, 80, 60].map((w, i) => (
+        <td key={i} className="px-6 py-4">
+          <div className="skeleton h-3.5 rounded-md" style={{ width: w }} />
+        </td>
+      ))}
+    </tr>
+  )
+}
+
 export function MeetingsPage() {
-  const navigate = useNavigate()
-  const [page, setPage] = useState(1)
+  const navigate    = useNavigate()
+  const [page, setPage]           = useState(1)
+  const [search, setSearch]       = useState('')
+  const [statusFilter, setStatus] = useState('all')
+  const [showFilter, setShowFilter] = useState(false)
   const PAGE_SIZE = 20
 
   const { data, isLoading, isFetching } = useQuery({
@@ -50,104 +82,237 @@ export function MeetingsPage() {
     select:   (res) => res.data,
   })
 
-  const meetings: MeetingRow[] = data?.items ?? []
-  const total      = data?.total ?? 0
-  const totalPages = Math.ceil(total / PAGE_SIZE)
+  const allMeetings: MeetingRow[] = data?.items ?? []
+  const total       = data?.total ?? 0
+  const totalPages  = Math.ceil(total / PAGE_SIZE)
+
+  // Client-side filter (server already paginates)
+  const meetings = useMemo(() => {
+    return allMeetings.filter((m) => {
+      const matchSearch = !search || m.title.toLowerCase().includes(search.toLowerCase())
+      const matchStatus = statusFilter === 'all' || m.status === statusFilter
+      return matchSearch && matchStatus
+    })
+  }, [allMeetings, search, statusFilter])
+
+  const activeFilters = (statusFilter !== 'all' ? 1 : 0) + (search ? 1 : 0)
 
   return (
-    <div className="min-h-full p-8">
-      {/* ── Header ──────────────────────────────────────────────────────── */}
+    <div className="min-h-full p-8 max-w-6xl mx-auto">
+      {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Meetings</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+          <h1 className="text-2xl font-bold text-gray-900">Meetings</h1>
+          <p className="mt-0.5 text-sm text-gray-400">
             {total} meeting{total !== 1 ? 's' : ''}
           </p>
-        </div>
-        <Button onClick={() => navigate('/meetings/new')}>
-          <PlusIcon className="h-4 w-4" />
+        </motion.div>
+        <motion.button
+          initial={{ opacity: 0, x: 8 }}
+          animate={{ opacity: 1, x: 0 }}
+          onClick={() => navigate('/meetings/new')}
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 active:scale-95 transition-all duration-150"
+        >
+          <Plus size={16} />
           New Meeting
-        </Button>
+        </motion.button>
       </div>
 
-      {/* ── Table card ──────────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-card">
+      {/* ── Filter / Search Bar ──────────────────────────────────────────────── */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        {/* Search */}
+        <div className="relative flex-1 min-w-48">
+          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            placeholder="Search meetings…"
+            className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 hover:border-gray-300 transition-colors placeholder:text-gray-300"
+          />
+        </div>
+
+        {/* Status filter */}
+        <div className="relative">
+          <button
+            onClick={() => setShowFilter((v) => !v)}
+            className={clsx(
+              'flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
+              showFilter || statusFilter !== 'all'
+                ? 'border-brand-300 bg-brand-50 text-brand-700'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+            )}
+          >
+            <Filter size={14} />
+            {statusFilter === 'all' ? 'Filter' : STATUS_META[statusFilter as MeetingStatus]?.label ?? 'Filter'}
+            {activeFilters > 0 && (
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                {activeFilters}
+              </span>
+            )}
+            <ChevronDown size={13} className={clsx('transition-transform', showFilter && 'rotate-180')} />
+          </button>
+
+          <AnimatePresence>
+            {showFilter && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-0 top-full z-20 mt-1.5 w-48 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-card-md"
+              >
+                {STATUS_FILTERS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => { setStatus(value); setShowFilter(false); setPage(1) }}
+                    className={clsx(
+                      'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors',
+                      statusFilter === value
+                        ? 'bg-brand-50 text-brand-700 font-medium'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    )}
+                  >
+                    {value !== 'all' && (
+                      <span className={clsx('h-1.5 w-1.5 rounded-full', STATUS_META[value as MeetingStatus]?.dot ?? 'bg-gray-400')} />
+                    )}
+                    {label}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Clear filters */}
+        {(search || statusFilter !== 'all') && (
+          <button
+            onClick={() => { setSearch(''); setStatus('all'); setPage(1) }}
+            className="text-xs font-medium text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {/* ── Table card ──────────────────────────────────────────────────────── */}
+      <div className="rounded-2xl border border-gray-100 bg-white shadow-card overflow-hidden">
         {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-50 bg-gray-50/60">
+                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400">Meeting</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400">Created</th>
+                <th className="px-6 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
+            </tbody>
+          </table>
         ) : meetings.length === 0 ? (
-          <EmptyState onNew={() => navigate('/meetings/new')} />
+          <EmptyState
+            hasFilters={!!search || statusFilter !== 'all'}
+            onClear={() => { setSearch(''); setStatus('all') }}
+            onNew={() => navigate('/meetings/new')}
+          />
         ) : (
           <>
-            {/* Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60">
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Meeting</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Created</th>
+                  <tr className="border-b border-gray-50 bg-gray-50/60">
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400">Meeting</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400 hidden sm:table-cell">Created</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-widest text-gray-400 hidden md:table-cell">Date</th>
                     <th className="px-6 py-3" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {meetings.map((m) => (
-                    <tr
-                      key={m.meeting_id}
-                      className="group cursor-pointer transition-colors hover:bg-slate-50"
-                      onClick={() => navigate(`/meetings/${m.meeting_id}`)}
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <MeetingAvatar title={m.title} />
-                          <span className="font-medium text-slate-900 group-hover:text-brand-700 transition-colors">
-                            {m.title}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <Badge variant={STATUS_BADGE[m.status] ?? 'default'} dot>
-                          {STATUS_LABEL[m.status] ?? m.status}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4 text-slate-500">
-                        {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <span className="text-xs font-medium text-slate-400 group-hover:text-brand-600 transition-colors">
-                          Open →
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-gray-50">
+                  <AnimatePresence>
+                    {meetings.map((m, idx) => {
+                      const meta = STATUS_META[m.status] ?? STATUS_META.pending
+                      return (
+                        <motion.tr
+                          key={m.meeting_id}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.15, delay: idx * 0.03 }}
+                          className="group cursor-pointer transition-colors hover:bg-gray-50/60"
+                          onClick={() => navigate(`/meetings/${m.meeting_id}`)}
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <MeetingAvatar title={m.title} idx={idx} />
+                              <span className="font-semibold text-gray-900 group-hover:text-brand-700 transition-colors">
+                                {m.title}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', meta.badge)}>
+                              <span className={clsx('h-1.5 w-1.5 rounded-full', meta.dot)} />
+                              {meta.label}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-gray-400 text-xs hidden sm:table-cell">
+                            {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
+                          </td>
+                          <td className="px-6 py-4 text-gray-400 text-xs hidden md:table-cell">
+                            {format(new Date(m.created_at), 'MMM d, yyyy')}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <ChevronRight size={15} className="ml-auto text-slate-300 group-hover:text-brand-500 transition-colors" />
+                          </td>
+                        </motion.tr>
+                      )
+                    })}
+                  </AnimatePresence>
                 </tbody>
               </table>
             </div>
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3">
-                <span className="text-xs text-slate-500">
+              <div className="flex items-center justify-between border-t border-gray-50 px-6 py-3.5">
+                <span className="text-xs text-gray-400">
                   Page {page} of {totalPages} · {total} meetings
                 </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
+                <div className="flex items-center gap-1.5">
+                  <button
                     disabled={page <= 1 || isFetching}
                     onClick={() => setPage((p) => p - 1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    ← Prev
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
+                    <ChevronLeft size={14} />
+                  </button>
+                  {Array.from({ length: Math.min(totalPages, 5) }).map((_, i) => {
+                    const p = i + 1
+                    return (
+                      <button
+                        key={p}
+                        onClick={() => setPage(p)}
+                        className={clsx(
+                          'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-medium transition-colors',
+                          page === p
+                            ? 'bg-brand-600 text-white'
+                            : 'border border-gray-100 bg-white text-gray-600 hover:bg-gray-50'
+                        )}
+                      >
+                        {p}
+                      </button>
+                    )
+                  })}
+                  <button
                     disabled={page >= totalPages || isFetching}
                     onClick={() => setPage((p) => p + 1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    Next →
-                  </Button>
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
               </div>
             )}
@@ -158,62 +323,41 @@ export function MeetingsPage() {
   )
 }
 
-// ── Sub-components ─────────────────────────────────────────────────────────────
-
-function MeetingAvatar({ title }: { title: string }) {
-  const letters = title
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-
-  const colors = [
-    'bg-brand-100 text-brand-700',
-    'bg-violet-100 text-violet-700',
-    'bg-emerald-100 text-emerald-700',
-    'bg-amber-100 text-amber-700',
-    'bg-rose-100 text-rose-700',
-  ]
-  const colorIdx = title.charCodeAt(0) % colors.length
-
+// ── Empty States ───────────────────────────────────────────────────────────────
+function EmptyState({
+  hasFilters, onClear, onNew,
+}: {
+  hasFilters: boolean; onClear: () => void; onNew: () => void;
+}) {
   return (
-    <div className={clsx('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold', colors[colorIdx])}>
-      {letters}
-    </div>
-  )
-}
-
-function EmptyState({ onNew }: { onNew: () => void }) {
-  return (
-    <div className="flex flex-col items-center py-16 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-        <CalendarIcon className="h-7 w-7 text-slate-400" />
+    <div className="flex flex-col items-center py-20 text-center">
+      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100">
+        <CalendarIcon size={28} className="text-gray-300" />
       </div>
-      <p className="text-sm font-medium text-slate-700">No meetings yet</p>
-      <p className="mt-1 text-xs text-slate-400">Upload a recording to extract tasks automatically</p>
-      <Button variant="secondary" size="sm" className="mt-5" onClick={onNew}>
-        Create your first meeting
-      </Button>
+      {hasFilters ? (
+        <>
+          <p className="text-sm font-semibold text-gray-700">No results found</p>
+          <p className="mt-1 text-xs text-gray-400">Try adjusting your filters or search query</p>
+          <button
+            onClick={onClear}
+            className="mt-4 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+          >
+            Clear filters
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-semibold text-gray-700">No meetings yet</p>
+          <p className="mt-1 text-xs text-gray-400">Upload a recording to extract tasks automatically</p>
+          <button
+            onClick={onNew}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 active:scale-95 transition-all"
+          >
+            <Plus size={14} />
+            Create your first meeting
+          </button>
+        </>
+      )}
     </div>
-  )
-}
-
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-    </svg>
-  )
-}
-
-function CalendarIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <rect x="3" y="4" width="18" height="18" rx="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
   )
 }
