@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ArrowLeft, Info, CheckCircle2, AlertTriangle, Mail, Search,
-  Sparkles, AlertCircle, Pencil, Clock, X, FileText,
+  ArrowLeft, Info, CheckCircle2, AlertTriangle, Mail,
+  Sparkles, AlertCircle, Pencil, X, FileText,
 } from 'lucide-react'
 import { meetingsApi, tasksApi } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
@@ -16,7 +16,7 @@ import { TaskEditModal } from '@/components/TaskEditModal'
 import { AttendeesPanel } from '@/components/AttendeesPanel'
 import { DispatchModal, type DispatchOptions } from '@/components/DispatchModal'
 import { clsx } from 'clsx'
-import type { Attendee, Meeting, MeetingInsights, Task, TaskStatus, TranscriptSegment } from '@/types'
+import type { Attendee, Meeting, MeetingInsights, Task, TaskStatus } from '@/types'
 
 // ── Task table (shared by action items + follow-ups sections) ─────────────────
 
@@ -143,15 +143,9 @@ const PRIORITY_META = {
   Low:    { badge: 'bg-gray-100 text-gray-500',                       dot: 'bg-gray-400'  },
 }
 
-type Tab = 'overview' | 'transcript' | 'tasks' | 'summary'
+type Tab = 'overview' | 'tasks' | 'summary'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-
-function formatSeconds(s: number): string {
-  const m   = Math.floor(s / 60)
-  const sec = Math.floor(s % 60)
-  return `${m}:${sec.toString().padStart(2, '0')}`
-}
 
 function PriorityBadge({ priority }: { priority: string | null }) {
   if (!priority) return <span className="text-gray-400">—</span>
@@ -249,7 +243,6 @@ export function MeetingDetailPage() {
   const [tab, setTab] = useState<Tab>('overview')
   const [showSpeakerModal, setShowSpeakerModal] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
-  const [transcriptSearch, setTranscriptSearch] = useState('')
   const [showDispatchModal, setShowDispatchModal] = useState(false)
   const [showReport, setShowReport] = useState(false)
   const [reportHtml, setReportHtml] = useState<string | null>(null)
@@ -272,16 +265,6 @@ export function MeetingDetailPage() {
   const tasksEnabled = ['needs_review', 'active', 'completed', 'needs_confirmation'].includes(liveStatus)
   const { data: tasks = [] } = useTasks(id!, tasksEnabled)
   const approveAllMutation = useApproveAllTasks(id!)
-
-  const { data: transcriptData } = useQuery({
-    queryKey: ['transcript', id],
-    queryFn: async () => {
-      const { transcriptsApi } = await import('@/lib/api')
-      return transcriptsApi.list(id!, 1, 200).then((r) => r.data)
-    },
-    enabled: tab === 'transcript' && Boolean(id),
-  })
-  const segments: TranscriptSegment[] = transcriptData?.items ?? []
 
   const { data: summaryData } = useQuery({
     queryKey: ['summary', id],
@@ -333,19 +316,10 @@ export function MeetingDetailPage() {
   const showSendEmails   = ['needs_review', 'active', 'completed', 'needs_confirmation'].includes(liveStatus)
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'overview',   label: 'Overview' },
-    { id: 'transcript', label: 'Transcript' },
-    { id: 'tasks',      label: 'Tasks', count: tasks.length || undefined },
-    { id: 'summary',    label: 'Summary' },
+    { id: 'overview', label: 'Overview' },
+    { id: 'tasks',    label: 'Tasks', count: tasks.length || undefined },
+    { id: 'summary',  label: 'Summary' },
   ]
-
-  const filteredSegments = transcriptSearch
-    ? segments.filter(
-        (s) =>
-          s.text.toLowerCase().includes(transcriptSearch.toLowerCase()) ||
-          s.speaker_label.toLowerCase().includes(transcriptSearch.toLowerCase())
-      )
-    : segments
 
   return (
     <div className="min-h-full p-8 max-w-6xl mx-auto">
@@ -543,59 +517,6 @@ export function MeetingDetailPage() {
 
               {/* Attendees */}
               <AttendeesPanel meetingId={id!} attendees={attendees} />
-            </div>
-          )}
-
-          {/* ══ TRANSCRIPT ════════════════════════════════════════════════════ */}
-          {tab === 'transcript' && (
-            <div className="rounded-2xl border border-gray-100 bg-white shadow-card overflow-hidden">
-              {/* Search bar */}
-              {segments.length > 0 && (
-                <div className="border-b border-gray-50 px-5 py-3">
-                  <div className="relative">
-                    <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      value={transcriptSearch}
-                      onChange={(e) => setTranscriptSearch(e.target.value)}
-                      placeholder="Search transcript…"
-                      className="w-full max-w-xs rounded-xl border border-gray-100 bg-gray-50 py-2 pl-9 pr-4 text-sm outline-none focus:border-brand-400 focus:ring-1 focus:ring-brand-400/20 placeholder:text-gray-300"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {filteredSegments.length === 0 ? (
-                <div className="flex flex-col items-center py-16 text-center">
-                  <Clock size={28} className="mb-3 text-gray-200" />
-                  <p className="text-sm text-gray-400">
-                    {transcriptSearch
-                      ? 'No segments match your search.'
-                      : ['processing', 'pending'].includes(liveStatus)
-                      ? 'Transcript will appear here once processing completes.'
-                      : 'No transcript available yet.'}
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-gray-50 max-h-[600px] overflow-y-auto">
-                  {filteredSegments.map((seg) => (
-                    <div
-                      key={seg.segment_id}
-                      className="group flex gap-5 px-6 py-4 hover:bg-gray-50/60 transition-colors"
-                    >
-                      <div className="w-28 shrink-0">
-                        <span className="text-xs font-bold text-brand-600">{seg.speaker_label}</span>
-                      </div>
-                      <p className="flex-1 text-sm leading-relaxed text-gray-700">{seg.text}</p>
-                      {seg.start_time != null && (
-                        <span className="ml-auto shrink-0 pt-0.5 text-xs tabular-nums text-gray-400">
-                          {formatSeconds(seg.start_time)}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 

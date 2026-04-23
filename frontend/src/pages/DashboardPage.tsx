@@ -2,37 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { format, formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Plus, TrendingUp, Clock, CheckCircle2, BarChart3,
-  Upload, ListTodo, Mail, ArrowRight, ChevronRight,
-  CalendarDays,
+  Plus, TrendingUp, CheckCircle2, BarChart3,
+  Upload, ListTodo, Mail, ArrowRight,
+  AlertTriangle, Target, Repeat, ShieldAlert,
 } from 'lucide-react'
 import { meetingsApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import { clsx } from 'clsx'
-import type { MeetingStatus } from '@/types'
-
-// ── Status badge config ────────────────────────────────────────────────────────
-const STATUS_BADGE: Record<MeetingStatus, { label: string; bg: string; border: string; dot: string; text: string }> = {
-  pending:               { label: 'Pending',       bg: 'bg-amber-50',    border: 'border-amber-200',   dot: 'bg-amber-400',    text: 'text-amber-700'    },
-  processing:            { label: 'Processing',    bg: 'bg-sky-50',      border: 'border-sky-200',     dot: 'bg-sky-400',      text: 'text-sky-700'      },
-  needs_speaker_mapping: { label: 'Map Speakers',  bg: 'bg-amber-50',    border: 'border-amber-200',   dot: 'bg-amber-400',    text: 'text-amber-700'    },
-  needs_review:          { label: 'Needs Review',  bg: 'bg-violet-50',   border: 'border-violet-200',  dot: 'bg-violet-500',   text: 'text-violet-700'   },
-  needs_confirmation:    { label: 'Review Tasks',  bg: 'bg-violet-50',   border: 'border-violet-200',  dot: 'bg-violet-500',   text: 'text-violet-700'   },
-  active:                { label: 'Active',        bg: 'bg-emerald-50',  border: 'border-emerald-200', dot: 'bg-emerald-500',  text: 'text-emerald-700'  },
-  completed:             { label: 'Completed',     bg: 'bg-blue-50',     border: 'border-blue-200',    dot: 'bg-blue-500',     text: 'text-blue-700'     },
-  processing_failed:     { label: 'Failed',        bg: 'bg-red-50',      border: 'border-red-200',     dot: 'bg-red-500',      text: 'text-red-700'      },
-  cancelled:             { label: 'Cancelled',     bg: 'bg-slate-100',   border: 'border-slate-200',   dot: 'bg-slate-400',    text: 'text-slate-500'    },
-}
-
-interface MeetingRow {
-  meeting_id: string
-  title:      string
-  status:     MeetingStatus
-  created_at: string
-}
 
 // ── Animated number ────────────────────────────────────────────────────────────
 function AnimatedNumber({ value }: { value: number }) {
@@ -59,12 +38,12 @@ function Skeleton({ className = '' }: { className?: string }) {
   return <div className={clsx('skeleton rounded-lg', className)} />
 }
 
-// ── Stat Card ──────────────────────────────────────────────────────────────────
+// ── Stat card ──────────────────────────────────────────────────────────────────
 function StatCard({
-  label, value, icon: Icon, iconBg, iconColor, valueColor, trend,
+  label, value, icon: Icon, iconBg, iconColor, valueColor, trend, suffix = '',
 }: {
   label: string; value: number; icon: LucideIcon;
-  iconBg: string; iconColor: string; valueColor: string; trend?: string;
+  iconBg: string; iconColor: string; valueColor: string; trend?: string; suffix?: string;
 }) {
   return (
     <motion.div
@@ -77,7 +56,7 @@ function StatCard({
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-tx-muted">{label}</p>
           <p className={clsx('mt-2 text-3xl font-bold tracking-tight', valueColor)}>
-            <AnimatedNumber value={value} />
+            <AnimatedNumber value={value} />{suffix}
           </p>
           {trend && (
             <p className="mt-1 flex items-center gap-1 text-xs text-tx-muted">
@@ -94,20 +73,60 @@ function StatCard({
   )
 }
 
-// ── Meeting avatar ─────────────────────────────────────────────────────────────
-const AVATAR_PALETTES = [
-  'bg-brand-100 text-brand-700',
-  'bg-purple-100 text-purple-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-amber-100 text-amber-700',
-  'bg-rose-100 text-rose-700',
-]
-
-function MeetingAvatar({ title, idx }: { title: string; idx: number }) {
-  const letters = title.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+// ── Progress track ─────────────────────────────────────────────────────────────
+function ProgressTrack({
+  label, completed, total, barColor, icon: Icon, iconBg, iconColor,
+}: {
+  label: string; completed: number; total: number;
+  barColor: string; icon: LucideIcon; iconBg: string; iconColor: string;
+}) {
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0
   return (
-    <div className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold', AVATAR_PALETTES[idx % AVATAR_PALETTES.length])}>
-      {letters}
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className={clsx('flex h-7 w-7 items-center justify-center rounded-lg', iconBg)}>
+            <Icon size={13} className={iconColor} />
+          </div>
+          <span className="text-sm font-semibold text-tx-primary">{label}</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="text-xs text-tx-muted tabular-nums">{completed} of {total}</span>
+          <span className={clsx('w-10 text-right text-sm font-bold tabular-nums',
+            pct >= 70 ? 'text-emerald-500' : pct >= 40 ? 'text-amber-500' : 'text-red-400'
+          )}>
+            {pct}%
+          </span>
+        </div>
+      </div>
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-app-hover">
+        <motion.div
+          className={clsx('h-full rounded-full', barColor)}
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.9, ease: 'easeOut', delay: 0.2 }}
+        />
+      </div>
+    </div>
+  )
+}
+
+// ── Mini metric card ───────────────────────────────────────────────────────────
+function MiniMetric({
+  label, value, icon: Icon, borderCls, bgCls, textCls, suffix = '',
+}: {
+  label: string; value: number; icon: LucideIcon;
+  borderCls: string; bgCls: string; textCls: string; suffix?: string;
+}) {
+  return (
+    <div className={clsx('flex items-center gap-3 rounded-xl border p-4', borderCls, bgCls)}>
+      <Icon size={18} className={textCls} />
+      <div>
+        <p className={clsx('text-xl font-bold tabular-nums', textCls)}>
+          <AnimatedNumber value={Math.round(value)} />{suffix}
+        </p>
+        <p className="text-xs text-tx-muted">{label}</p>
+      </div>
     </div>
   )
 }
@@ -116,8 +135,7 @@ function MeetingAvatar({ title, idx }: { title: string; idx: number }) {
 function QuickAction({
   icon: Icon, title, desc, onClick, accent,
 }: {
-  icon: LucideIcon;
-  title: string; desc: string; onClick?: () => void; accent: string;
+  icon: LucideIcon; title: string; desc: string; onClick?: () => void; accent: string;
 }) {
   return (
     <motion.button
@@ -140,37 +158,6 @@ function QuickAction({
   )
 }
 
-// ── Status badge ───────────────────────────────────────────────────────────────
-function StatusBadge({ status }: { status: MeetingStatus }) {
-  const cfg = STATUS_BADGE[status] ?? STATUS_BADGE.pending
-  return (
-    <span className={clsx('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium', cfg.bg, cfg.border, cfg.text)}>
-      <span className={clsx('h-1.5 w-1.5 rounded-full', cfg.dot, status === 'processing' && 'animate-pulse')} />
-      {cfg.label}
-    </span>
-  )
-}
-
-// ── Empty state ────────────────────────────────────────────────────────────────
-function EmptyMeetings({ onNew }: { onNew: () => void }) {
-  return (
-    <div className="flex flex-col items-center py-14 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-app-hover">
-        <CalendarDays size={26} className="text-tx-muted" />
-      </div>
-      <p className="text-sm font-semibold text-tx-primary">No meetings yet</p>
-      <p className="mt-1 text-xs text-tx-muted">Upload a recording to get started</p>
-      <button
-        onClick={onNew}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-app-border bg-app-surface px-4 py-2 text-sm font-medium text-tx-body hover:border-brand-400 hover:text-tx-primary transition-colors"
-      >
-        <Plus size={14} />
-        Create your first meeting
-      </button>
-    </div>
-  )
-}
-
 // ── Dashboard page ─────────────────────────────────────────────────────────────
 export function DashboardPage() {
   const user      = useAuthStore((s) => s.user)
@@ -178,33 +165,44 @@ export function DashboardPage() {
   const firstName = user?.name?.split(' ')[0] ?? 'there'
   const today     = format(new Date(), 'EEEE, MMMM d')
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading: meetingsLoading } = useQuery({
     queryKey: ['meetings', 'list'],
     queryFn:  () => meetingsApi.list(1, 50),
     select:   (res) => res.data,
   })
 
-  const meetings: MeetingRow[] = data?.items ?? []
-  const total    = data?.total ?? 0
+  const { data: statsData, isLoading: statsLoading } = useQuery({
+    queryKey: ['dashboard', 'stats'],
+    queryFn:  () => meetingsApi.stats(),
+    select:   (res) => res.data,
+  })
 
-  const stats = {
-    total,
-    review:    meetings.filter((m) => ['needs_review', 'needs_speaker_mapping', 'needs_confirmation'].includes(m.status)).length,
-    active:    meetings.filter((m) => m.status === 'active').length,
-    completed: meetings.filter((m) => m.status === 'completed').length,
+  const isLoading = meetingsLoading || statsLoading
+
+  const total     = data?.total ?? 0
+  const meetings  = data?.items ?? []
+  const completed = meetings.filter((m: { status: string }) => m.status === 'completed').length
+
+  const ts = {
+    totalTasks:        statsData?.total_tasks        ?? 0,
+    tasksCompleted:    statsData?.tasks_completed     ?? 0,
+    followupTasks:     statsData?.followup_tasks      ?? 0,
+    followupCompleted: statsData?.followup_completed  ?? 0,
+    overdueCount:      statsData?.overdue_tasks       ?? 0,
+    blockedCount:      statsData?.blocked_tasks       ?? 0,
+    avgRatio:          statsData?.avg_completion_ratio ?? 0,
   }
-
-  const recent = meetings.slice(0, 5)
+  const regularTasks     = ts.totalTasks     - ts.followupTasks
+  const regularCompleted = ts.tasksCompleted - ts.followupCompleted
 
   return (
     <div className="min-h-full p-8 max-w-6xl mx-auto">
+
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="mb-8 flex items-start justify-between">
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <p className="text-xs font-medium text-tx-muted uppercase tracking-widest">{today}</p>
-          <h1 className="mt-1 text-2xl font-bold text-tx-primary">
-            Good day, {firstName}
-          </h1>
+          <h1 className="mt-1 text-2xl font-bold text-tx-primary">Good day, {firstName}</h1>
         </motion.div>
         <motion.button
           initial={{ opacity: 0, x: 8 }}
@@ -224,68 +222,154 @@ export function DashboardPage() {
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)
         ) : (
           <>
-            <StatCard label="Total Meetings" value={stats.total}     icon={BarChart3}    iconBg="bg-brand-50"    iconColor="text-brand-600"   valueColor="text-tx-primary"    trend="+2 this week" />
-            <StatCard label="In Review"      value={stats.review}    icon={Clock}        iconBg="bg-purple-50"   iconColor="text-purple-600"  valueColor="text-purple-700"    trend="Needs attention" />
-            <StatCard label="Active"         value={stats.active}    icon={TrendingUp}   iconBg="bg-emerald-50"  iconColor="text-emerald-600" valueColor="text-emerald-700"   trend="On track" />
-            <StatCard label="Completed"      value={stats.completed} icon={CheckCircle2} iconBg="bg-brand-50"    iconColor="text-brand-600"   valueColor="text-brand-700" />
+            <StatCard
+              label="Total Meetings"
+              value={total}
+              icon={BarChart3}
+              iconBg="bg-brand-50"
+              iconColor="text-brand-600"
+              valueColor="text-tx-primary"
+              trend={`${completed} completed`}
+            />
+            <StatCard
+              label="Tasks Extracted"
+              value={ts.totalTasks}
+              icon={ListTodo}
+              iconBg="bg-purple-50"
+              iconColor="text-purple-600"
+              valueColor="text-purple-700"
+              trend={`${ts.followupTasks} follow-ups`}
+            />
+            <StatCard
+              label="Tasks Completed"
+              value={ts.tasksCompleted}
+              icon={CheckCircle2}
+              iconBg="bg-emerald-50"
+              iconColor="text-emerald-600"
+              valueColor="text-emerald-700"
+              trend={ts.overdueCount > 0 ? `${ts.overdueCount} overdue` : 'On track'}
+            />
+            <StatCard
+              label="Avg Completion"
+              value={Math.round(ts.avgRatio)}
+              icon={Target}
+              iconBg="bg-brand-50"
+              iconColor="text-brand-600"
+              valueColor="text-brand-700"
+              suffix="%"
+              trend="per meeting"
+            />
           </>
         )}
       </div>
 
       {/* ── Main content 2-col ──────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Recent meetings — 2/3 width */}
+
+        {/* Task execution panel — 2/3 width */}
         <div className="lg:col-span-2">
           <div className="rounded-2xl border border-app-border bg-app-surface shadow-card">
             <div className="flex items-center justify-between border-b border-app-border px-6 py-4">
-              <h2 className="text-sm font-bold text-tx-primary">Recent Meetings</h2>
+              <div>
+                <h2 className="text-sm font-bold text-tx-primary">Task Execution Overview</h2>
+                <p className="mt-0.5 text-xs text-tx-muted">Completion status across all meetings</p>
+              </div>
               <button
                 onClick={() => navigate('/meetings')}
                 className="flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
               >
-                View all
-                <ChevronRight size={12} />
+                View meetings
+                <ArrowRight size={12} />
               </button>
             </div>
 
-            {isLoading ? (
-              <div className="divide-y divide-app-border px-6 py-2">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-4 py-3.5">
-                    <Skeleton className="h-9 w-9 shrink-0 !rounded-xl" />
-                    <div className="flex-1 space-y-1.5">
-                      <Skeleton className="h-3 w-36" />
-                      <Skeleton className="h-2.5 w-20" />
-                    </div>
-                    <Skeleton className="h-5 w-20 !rounded-full" />
-                  </div>
-                ))}
+            {statsLoading ? (
+              <div className="px-6 py-5 space-y-5">
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+                <div className="grid grid-cols-3 gap-3">
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                </div>
               </div>
-            ) : recent.length === 0 ? (
-              <EmptyMeetings onNew={() => navigate('/meetings/new')} />
             ) : (
-              <ul className="divide-y divide-app-border">
-                {recent.map((m, idx) => (
-                  <li key={m.meeting_id}>
+              <div className="px-6 py-5 space-y-6">
+
+                {/* Overdue alert */}
+                {ts.overdueCount > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+                  >
+                    <AlertTriangle size={15} className="shrink-0 text-amber-600" />
+                    <p className="text-sm font-medium text-amber-800">
+                      {ts.overdueCount} overdue task{ts.overdueCount !== 1 ? 's' : ''} need
+                      {ts.overdueCount === 1 ? 's' : ''} attention
+                    </p>
                     <button
-                      onClick={() => navigate(`/meetings/${m.meeting_id}`)}
-                      className="group flex w-full items-center gap-4 px-6 py-3.5 text-left transition-colors hover:bg-app-hover"
+                      onClick={() => navigate('/meetings')}
+                      className="ml-auto text-xs font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-900"
                     >
-                      <MeetingAvatar title={m.title} idx={idx} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-tx-primary group-hover:text-brand-600 transition-colors">
-                          {m.title}
-                        </p>
-                        <p className="mt-0.5 text-xs text-tx-muted">
-                          {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
-                        </p>
-                      </div>
-                      <StatusBadge status={m.status} />
-                      <ChevronRight size={14} className="shrink-0 text-tx-disabled group-hover:text-brand-400 transition-colors" />
+                      Review
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  </motion.div>
+                )}
+
+                {/* Progress bars */}
+                <div className="space-y-5">
+                  <ProgressTrack
+                    label="Regular Tasks"
+                    completed={regularCompleted}
+                    total={regularTasks}
+                    barColor="bg-emerald-500"
+                    icon={CheckCircle2}
+                    iconBg="bg-emerald-50"
+                    iconColor="text-emerald-600"
+                  />
+                  <ProgressTrack
+                    label="Follow-up Tasks"
+                    completed={ts.followupCompleted}
+                    total={ts.followupTasks}
+                    barColor="bg-violet-500"
+                    icon={Repeat}
+                    iconBg="bg-violet-50"
+                    iconColor="text-violet-600"
+                  />
+                </div>
+
+                {/* Mini metrics row */}
+                <div className="grid grid-cols-3 gap-3">
+                  <MiniMetric
+                    label="Avg completion"
+                    value={ts.avgRatio}
+                    suffix="%"
+                    icon={Target}
+                    borderCls="border-brand-100"
+                    bgCls="bg-brand-50"
+                    textCls="text-brand-700"
+                  />
+                  <MiniMetric
+                    label="Overdue tasks"
+                    value={ts.overdueCount}
+                    icon={AlertTriangle}
+                    borderCls={ts.overdueCount > 0 ? 'border-amber-200' : 'border-app-border'}
+                    bgCls={ts.overdueCount > 0 ? 'bg-amber-50' : 'bg-app-surface'}
+                    textCls={ts.overdueCount > 0 ? 'text-amber-700' : 'text-tx-muted'}
+                  />
+                  <MiniMetric
+                    label="Blocked tasks"
+                    value={ts.blockedCount}
+                    icon={ShieldAlert}
+                    borderCls={ts.blockedCount > 0 ? 'border-red-200' : 'border-app-border'}
+                    bgCls={ts.blockedCount > 0 ? 'bg-red-50' : 'bg-app-surface'}
+                    textCls={ts.blockedCount > 0 ? 'text-red-700' : 'text-tx-muted'}
+                  />
+                </div>
+
+              </div>
             )}
           </div>
         </div>
@@ -302,8 +386,8 @@ export function DashboardPage() {
           />
           <QuickAction
             icon={ListTodo}
-            title="View Pending Tasks"
-            desc="Review meetings awaiting your approval"
+            title="Review Meetings"
+            desc="View all meetings and approve pending tasks"
             accent="bg-purple-600"
             onClick={() => navigate('/meetings')}
           />
@@ -315,6 +399,7 @@ export function DashboardPage() {
             onClick={() => navigate('/meetings')}
           />
         </div>
+
       </div>
     </div>
   )

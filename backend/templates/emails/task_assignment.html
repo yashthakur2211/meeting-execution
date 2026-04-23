@@ -4,82 +4,178 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Your Action Items</title>
-  <style>
-    body { margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181b; }
-    .wrapper { max-width: 600px; margin: 32px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    .header { background: #18181b; padding: 28px 32px; }
-    .header h1 { margin: 0; font-size: 20px; color: #ffffff; font-weight: 600; }
-    .header p { margin: 6px 0 0; font-size: 13px; color: #a1a1aa; }
-    .body { padding: 28px 32px; }
-    .greeting { font-size: 16px; margin-bottom: 20px; }
-    .task-card { border: 1px solid #e4e4e7; border-radius: 6px; padding: 16px 18px; margin-bottom: 14px; }
-    .task-description { font-size: 15px; font-weight: 500; margin-bottom: 8px; line-height: 1.4; }
-    .task-meta { font-size: 13px; color: #71717a; margin-bottom: 14px; }
-    .task-meta .due { display: inline-block; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn { display: inline-block; padding: 8px 18px; border-radius: 5px; font-size: 13px; font-weight: 600; text-decoration: none; text-align: center; }
-    .btn-done { background: #16a34a; color: #ffffff; }
-    .btn-blocked { background: #ffffff; color: #71717a; border: 1px solid #d4d4d8; }
-    .footer { background: #f4f4f5; padding: 20px 32px; font-size: 12px; color: #71717a; border-top: 1px solid #e4e4e7; }
-    .footer a { color: #71717a; }
-  </style>
 </head>
-<body>
-  <div class="wrapper">
-    <div class="header">
-      <h1>Action Items Assigned</h1>
-      <p>{{ meeting_title }}</p>
-    </div>
-    <div class="body">
-      <p class="greeting">Hi {{ assignee_name }},</p>
-      <p style="font-size:15px; color:#3f3f46; margin-bottom:24px;">
-        {{ organizer_name }} has assigned you {{ tasks|length }} action item{{ 's' if tasks|length != 1 else '' }}
-        from the meeting <strong>{{ meeting_title }}</strong>.
-        You can update your task status directly from this email — no login required.
-      </p>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
 
-      {% for task in tasks %}
-      <div class="task-card">
-        <div class="task-description">{{ loop.index }}. {{ task.description }}</div>
-        <div class="task-meta">
-          {% if task.due_date %}
-            <span class="due">Due {{ task.due_date }}</span>
-          {% else %}
-            <span style="font-size:12px;">No due date set</span>
-          {% endif %}
-          {% if task.priority %}
-            {% set p_colors = {'High': '#fef2f2', 'Medium': '#fffbeb', 'Low': '#f0fdf4'} %}
-            {% set p_text = {'High': '#991b1b', 'Medium': '#92400e', 'Low': '#166534'} %}
-            <span style="display:inline-block;margin-left:6px;background:{{ p_colors.get(task.priority, '#f4f4f5') }};color:{{ p_text.get(task.priority, '#71717a') }};padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;">{{ task.priority }} Priority</span>
-          {% endif %}
-          {% if task.is_follow_up %}
-            <span style="display:inline-block;margin-left:6px;background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;">Follow-up</span>
-          {% endif %}
-        </div>
-        {% if task.context %}
-        <p style="font-size:13px;color:#52525b;margin:0 0 10px;line-height:1.5;padding:8px 10px;background:#fafafa;border-radius:4px;border-left:3px solid #e4e4e7;">{{ task.context }}</p>
-        {% endif %}
-        {% if task.trigger_condition %}
-        <p style="font-size:12px;color:#71717a;margin:0 0 10px;"><strong>Waiting for:</strong> {{ task.trigger_condition }}</p>
-        {% endif %}
-        {% if task.expected_outcome %}
-        <p style="font-size:12px;color:#71717a;margin:0 0 10px;"><strong>Done when:</strong> {{ task.expected_outcome }}</p>
-        {% endif %}
-        <div class="btn-row">
-          <a href="{{ task.done_url }}" class="btn btn-done">{% if task.is_follow_up %}Mark Done &amp; Submit Proof{% else %}Mark as Done{% endif %}</a>
-          <a href="{{ task.blocked_url }}" class="btn btn-blocked">Mark as Blocked</a>
-        </div>
-      </div>
-      {% endfor %}
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
 
-      <p style="font-size:13px; color:#71717a; margin-top:24px;">
-        Clicking a button above will take you to a confirmation page before updating your task.
-      </p>
-    </div>
-    <div class="footer">
-      <p>Sent by Meeting Execution Platform &bull; <a href="{{ frontend_url }}">Open dashboard</a></p>
-      <p style="margin-top:4px;">You received this email because you were assigned action items from a meeting.</p>
-    </div>
-  </div>
+        <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+
+          <!-- ── Header ── -->
+          <tr>
+            <td style="background:#18181b;padding:28px 32px;">
+              <p style="margin:0;font-size:20px;color:#ffffff;font-weight:600;line-height:1.3;">Action Items Assigned</p>
+              <p style="margin:6px 0 0;font-size:13px;color:#a1a1aa;">{{ meeting_title }}</p>
+            </td>
+          </tr>
+
+          <!-- ── Body ── -->
+          <tr>
+            <td style="padding:28px 32px;">
+
+              <p style="margin:0 0 16px;font-size:16px;color:#18181b;">Hi {{ assignee_name }},</p>
+              <p style="margin:0 0 24px;font-size:15px;color:#3f3f46;line-height:1.6;">
+                <strong>{{ organizer_name }}</strong> has assigned you
+                <strong>{{ tasks|length }} action item{{ 's' if tasks|length != 1 else '' }}</strong>
+                from the meeting <strong>{{ meeting_title }}</strong>.
+                You can update your task status directly from this email &mdash; no login required.
+              </p>
+
+              {% for task in tasks %}
+
+              {% if task.is_follow_up %}
+              <!-- ── Follow-up card ── -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                style="border:1px solid #c7d2fe;border-left:4px solid #4f46e5;border-radius:6px;margin-bottom:16px;border-collapse:separate;border-spacing:0;background:#fafafe;">
+                <tr>
+                  <td style="padding:6px 16px;background:#eef2ff;border-radius:4px 4px 0 0;">
+                    <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#4f46e5;">
+                      &#8635; Follow-up Item
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:16px 18px;">
+              {% else %}
+              <!-- ── Regular task card ── -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                style="border:1px solid #e4e4e7;border-radius:6px;margin-bottom:16px;border-collapse:separate;border-spacing:0;">
+                <tr>
+                  <td style="padding:16px 18px;">
+              {% endif %}
+
+                    <!-- Task number + description -->
+                    <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#18181b;line-height:1.5;">
+                      {{ loop.index }}. {{ task.description }}
+                    </p>
+
+                    <!-- Due date + Priority badges (separate rows to avoid email client issues) -->
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
+                      <tr>
+                        <td style="padding-right:6px;padding-bottom:4px;vertical-align:top;">
+                          {% if task.due_date %}
+                          <span style="display:inline-block;background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:600;">
+                            &#128197; Due {{ task.due_date }}
+                          </span>
+                          {% else %}
+                          <span style="display:inline-block;background:#f4f4f5;color:#71717a;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:500;">
+                            No due date
+                          </span>
+                          {% endif %}
+                        </td>
+                        {% if task.priority %}
+                        <td style="padding-right:6px;padding-bottom:4px;vertical-align:top;">
+                          {% if task.priority == 'High' %}
+                          <span style="display:inline-block;background:#fee2e2;color:#991b1b;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:600;">
+                            &#9650; High Priority
+                          </span>
+                          {% elif task.priority == 'Medium' %}
+                          <span style="display:inline-block;background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:600;">
+                            &#9679; Medium Priority
+                          </span>
+                          {% else %}
+                          <span style="display:inline-block;background:#dcfce7;color:#166534;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:600;">
+                            &#9660; Low Priority
+                          </span>
+                          {% endif %}
+                        </td>
+                        {% endif %}
+                      </tr>
+                    </table>
+
+                    {% if task.context %}
+                    <!-- Context box -->
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
+                      <tr>
+                        <td style="background:#f8fafc;border-left:3px solid #cbd5e1;padding:10px 14px;border-radius:0 4px 4px 0;font-size:13px;color:#475569;line-height:1.6;">
+                          <strong style="color:#334155;">Context:</strong> {{ task.context }}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+
+                    {% if task.is_follow_up %}
+                    <!-- Follow-up specific fields -->
+                    {% if task.trigger_condition %}
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">
+                      <tr>
+                        <td style="background:#fffbeb;border-left:3px solid #f59e0b;padding:8px 14px;border-radius:0 4px 4px 0;font-size:13px;color:#78350f;line-height:1.6;">
+                          <strong>&#9201; Waiting for:</strong> {{ task.trigger_condition }}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+                    {% if task.expected_outcome %}
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
+                      <tr>
+                        <td style="background:#f0fdf4;border-left:3px solid #22c55e;padding:8px 14px;border-radius:0 4px 4px 0;font-size:13px;color:#14532d;line-height:1.6;">
+                          <strong>&#10003; Done when:</strong> {{ task.expected_outcome }}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+                    {% endif %}
+
+                    <!-- Action buttons -->
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;">
+                      <tr>
+                        <td style="padding-right:8px;">
+                          <a href="{{ task.done_url }}"
+                            style="display:inline-block;padding:9px 20px;border-radius:5px;font-size:13px;font-weight:600;text-decoration:none;background:#16a34a;color:#ffffff;">
+                            {% if task.is_follow_up %}&#10003; Done &amp; Submit Proof{% else %}&#10003; Mark as Done{% endif %}
+                          </a>
+                        </td>
+                        <td>
+                          <a href="{{ task.blocked_url }}"
+                            style="display:inline-block;padding:9px 20px;border-radius:5px;font-size:13px;font-weight:600;text-decoration:none;background:#ffffff;color:#71717a;border:1px solid #d4d4d8;">
+                            &#10007; Blocked
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+
+                  </td>
+                </tr>
+              </table>
+
+              {% endfor %}
+
+              <p style="margin:20px 0 0;font-size:13px;color:#71717a;line-height:1.6;">
+                Clicking a button above will take you to a confirmation page before your status is updated.
+              </p>
+
+            </td>
+          </tr>
+
+          <!-- ── Footer ── -->
+          <tr>
+            <td style="background:#f4f4f5;padding:20px 32px;border-top:1px solid #e4e4e7;">
+              <p style="margin:0;font-size:12px;color:#71717a;">
+                Sent by Meeting Execution Platform &bull;
+                <a href="{{ frontend_url }}" style="color:#71717a;text-decoration:underline;">Open dashboard</a>
+              </p>
+              <p style="margin:4px 0 0;font-size:12px;color:#a1a1aa;">
+                You received this because you were assigned action items from a meeting.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+
 </body>
 </html>

@@ -171,6 +171,8 @@ export const meetingsApi = {
 
   cancel: (id: string) => api.post(`/meetings/${id}/cancel`),
 
+  stats: () => api.get('/meetings/stats'),
+
   dispatch: (id: string, options: { send_tasks: boolean; send_followups: boolean; send_summary: boolean; send_report: boolean }) =>
     api.post(`/meetings/${id}/dispatch`, options),
 

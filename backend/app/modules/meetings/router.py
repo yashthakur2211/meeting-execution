@@ -26,6 +26,7 @@ from app.modules.attendance.service import (
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.schemas import (
     CreateMeetingRequest,
+    DashboardStatsResponse,
     DispatchOptions,
     MeetingListResponse,
     MeetingResponse,
@@ -35,6 +36,7 @@ from app.modules.meetings.schemas import (
 from app.modules.meetings.service import (
     assert_owner,
     create_meeting,
+    get_dashboard_stats,
     get_meeting_or_404,
     list_meetings,
     set_status,
@@ -563,6 +565,16 @@ async def get_insights(
             for r in risks
         ],
     }
+
+
+@router.get("/stats", response_model=DashboardStatsResponse, status_code=status.HTTP_200_OK)
+async def get_stats(
+    current_user: CurrentUser,
+    db: DbDep,
+) -> DashboardStatsResponse:
+    """Return aggregate task execution metrics across all meetings for the dashboard."""
+    data = await get_dashboard_stats(db, current_user.user_id)
+    return DashboardStatsResponse(**data)
 
 
 @router.get("", response_model=MeetingListResponse, status_code=status.HTTP_200_OK)
