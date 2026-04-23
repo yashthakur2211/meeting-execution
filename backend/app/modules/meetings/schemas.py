@@ -72,3 +72,13 @@ class DispatchOptions(BaseModel):
     send_followups: bool = False
     send_summary: bool = False
     send_report: bool = False
+
+
+class DashboardStatsResponse(BaseModel):
+    total_tasks: int
+    tasks_completed: int
+    followup_tasks: int
+    followup_completed: int
+    overdue_tasks: int
+    blocked_tasks: int
+    avg_completion_ratio: float

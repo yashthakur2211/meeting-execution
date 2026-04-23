@@ -47,6 +47,28 @@ _SPEAKER_LINE = re.compile(
 )
 
 
+# ── Teams channel transcript patterns ─────────────────────────────────────────
+# In Teams exports the meeting/channel name is used as the speaker label for every
+# block, while the real speaker is announced inside the content as "Name M:SS".
+
+# Matches "Rajesh Kumar Gupta 0:04" / "Jeremy Stensland 1:12" — speaker change lines.
+_EMBEDDED_SPEAKER_LINE = re.compile(
+    r'^([A-Za-z][A-Za-z\s.\-\']{1,59})\s+\d{1,2}:\d{2}(:\d{2})?\s*$'
+)
+
+# Matches system messages like "Hrdyansh Dev Gautam started transcription".
+_TEAMS_SYSTEM_LINE = re.compile(
+    r'^[A-Za-z][A-Za-z\s.\-\']{1,59}\s+(?:started|joined|left|stopped|enabled|disabled)\s+\w',
+    re.IGNORECASE,
+)
+
+# Matches duration-only lines like "30m 36s" or "1h 30m 36s".
+_DURATION_LINE = re.compile(r'^\d+[hm]\s+\d+[ms](?:\s+\d+s)?\s*$', re.IGNORECASE)
+
+# Matches date-header lines like "13 April 2026, 02:03pm".
+_DATE_HEADER_LINE = re.compile(r'^\d{1,2}\s+[A-Za-z]{3,}\s+\d{4}', re.IGNORECASE)
+
+
 # ── Format detection ───────────────────────────────────────────────────────────
 
 def _is_inline_format(non_empty_lines: list[str]) -> bool:
@@ -160,6 +182,55 @@ def _parse_inline(lines: list[str]) -> list[DiarizedSegment]:
     return segments
 
 
+def _parse_teams_channel_blocks(
+    blocks: list[list[str]], channel_label: str
+) -> list[DiarizedSegment]:
+    """Parse Teams channel transcripts where the meeting/channel name is the speaker.
+
+    In this export format every block has the channel name as its "speaker" label.
+    Real speaker changes are embedded in content as "Name M:SS" lines.
+    """
+    segments: list[DiarizedSegment] = []
+    seq = 0
+    current_speaker = "Speaker 1"
+
+    for block in blocks:
+        for raw_line in block:
+            line = raw_line.strip()
+            if not line:
+                continue
+            if _TS_ONLY.match(line):
+                continue
+            if line.lower() == channel_label.lower():
+                continue
+            if _DURATION_LINE.match(line):
+                continue
+            if _DATE_HEADER_LINE.match(line):
+                continue
+            if _TEAMS_SYSTEM_LINE.match(line):
+                continue
+
+            # Speaker change indicator: "Rajesh Kumar Gupta 0:04"
+            m = _EMBEDDED_SPEAKER_LINE.match(line)
+            if m:
+                candidate = m.group(1).strip()
+                if len(candidate.split()) <= 6:
+                    current_speaker = candidate
+                continue
+
+            # Real speech content
+            start_ms = seq * 5_000.0
+            segments.append(DiarizedSegment(
+                speaker_label=current_speaker,
+                text=line,
+                start_ms=start_ms,
+                end_ms=start_ms + 5_000.0,
+            ))
+            seq += 1
+
+    return segments
+
+
 def _parse_blocks(lines: list[str]) -> list[DiarizedSegment]:
     """Block-aware parser.
 
@@ -182,6 +253,37 @@ def _parse_blocks(lines: list[str]) -> list[DiarizedSegment]:
             current.append(s)
     if current:
         blocks.append(current)
+
+    # ── Teams channel format detection ────────────────────────────────────────
+    # Signal: one label fills ≥80 % of blocks as "speaker" AND embedded
+    # "Name M:SS" speaker-change lines exist in the content.
+    if len(blocks) >= 3:
+        from collections import Counter as _Counter  # noqa: PLC0415
+        first_labels: list[str] = []
+        for block in blocks:
+            first_non_meta = next(
+                (ln for ln in block
+                 if not _TS_ONLY.match(ln)
+                 and not _DURATION_LINE.match(ln)
+                 and not _DATE_HEADER_LINE.match(ln)),
+                None,
+            )
+            if first_non_meta:
+                lbl = _extract_speaker_from_line(first_non_meta)
+                if lbl:
+                    first_labels.append(lbl)
+
+        if first_labels:
+            dominant, dom_count = _Counter(first_labels).most_common(1)[0]
+            if dom_count / max(len(blocks), 1) >= 0.8:
+                embedded = sum(
+                    1 for blk in blocks
+                    for ln in blk
+                    if _EMBEDDED_SPEAKER_LINE.match(ln.strip())
+                )
+                if embedded >= 2:
+                    return _parse_teams_channel_blocks(blocks, dominant)
+    # ── End Teams detection ────────────────────────────────────────────────────
 
     segments: list[DiarizedSegment] = []
     seq       = 0

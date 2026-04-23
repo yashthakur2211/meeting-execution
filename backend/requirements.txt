@@ -50,3 +50,4 @@ structlog==24.4.0
 python-multipart==0.0.17
 httpx==0.27.2
 aiohttp==3.11.11
+weasyprint

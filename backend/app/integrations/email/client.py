@@ -12,9 +12,11 @@ Usage:
 from __future__ import annotations
 
 import asyncio
+import base64
 import smtplib
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -32,6 +34,8 @@ class EmailMessage:
     text: str = ""
     from_name: str = "Meeting Platform"
     from_email: str = "noreply@meetingplatform.app"
+    # Each entry: {"filename": str, "content": bytes, "content_type": str}
+    attachments: list[dict] = field(default_factory=list)
 
 
 class EmailClient:
@@ -105,6 +109,15 @@ class EmailClient:
                 },
                 "replyTo": [{"address": message.from_email, "displayName": message.from_name}],
             }
+            if message.attachments:
+                email_message["attachments"] = [
+                    {
+                        "name": a["filename"],
+                        "contentType": a["content_type"],
+                        "contentInBase64": base64.b64encode(a["content"]).decode(),
+                    }
+                    for a in message.attachments
+                ]
             poller = client.begin_send(email_message)
             result = poller.result()
             if result.get("status") == "Failed":
@@ -128,6 +141,17 @@ class EmailClient:
         if message.text:
             mail.add_content(Content("text/plain", message.text))
 
+        if message.attachments:
+            from sendgrid.helpers.mail import Attachment, FileContent, FileName, FileType, Disposition  # type: ignore[import]
+            for a in message.attachments:
+                att = Attachment(
+                    FileContent(base64.b64encode(a["content"]).decode()),
+                    FileName(a["filename"]),
+                    FileType(a["content_type"]),
+                    Disposition("attachment"),
+                )
+                mail.attachment = att
+
         response = await asyncio.get_running_loop().run_in_executor(
             None, lambda: sg.client.mail.send.post(request_body=mail.get())
         )
@@ -143,17 +167,20 @@ class EmailClient:
 
         resend.api_key = settings.RESEND_API_KEY
 
+        payload: dict = {
+            "from": f"{message.from_name} <{message.from_email}>",
+            "to": [message.to],
+            "subject": message.subject,
+            "html": message.html,
+            **({"text": message.text} if message.text else {}),
+        }
+        if message.attachments:
+            payload["attachments"] = [
+                {"filename": a["filename"], "content": base64.b64encode(a["content"]).decode()}
+                for a in message.attachments
+            ]
         await asyncio.get_running_loop().run_in_executor(
-            None,
-            lambda: resend.Emails.send(
-                {
-                    "from": f"{message.from_name} <{message.from_email}>",
-                    "to": [message.to],
-                    "subject": message.subject,
-                    "html": message.html,
-                    **({"text": message.text} if message.text else {}),
-                }
-            ),
+            None, lambda: resend.Emails.send(payload)
         )
 
     # ── SMTP (MailHog / Mailpit for local dev) ─────────────────────────────────
@@ -165,14 +192,29 @@ class EmailClient:
         password = settings.SMTP_PASSWORD
         use_tls = settings.SMTP_TLS
 
-        mime = MIMEMultipart("alternative")
+        if message.attachments:
+            mime = MIMEMultipart("mixed")
+            alt = MIMEMultipart("alternative")
+            if message.text:
+                alt.attach(MIMEText(message.text, "plain"))
+            alt.attach(MIMEText(message.html, "html"))
+            mime.attach(alt)
+            from email import encoders  # noqa: PLC0415
+            for a in message.attachments:
+                part = MIMEBase(*a["content_type"].split("/", 1))
+                part.set_payload(a["content"])
+                encoders.encode_base64(part)
+                part.add_header("Content-Disposition", f'attachment; filename="{a["filename"]}"')
+                mime.attach(part)
+        else:
+            mime = MIMEMultipart("alternative")
+            if message.text:
+                mime.attach(MIMEText(message.text, "plain"))
+            mime.attach(MIMEText(message.html, "html"))
+
         mime["Subject"] = message.subject
         mime["From"] = f"{message.from_name} <{message.from_email}>"
         mime["To"] = message.to
-
-        if message.text:
-            mime.attach(MIMEText(message.text, "plain"))
-        mime.attach(MIMEText(message.html, "html"))
 
         def _send_sync() -> None:
             if use_tls:

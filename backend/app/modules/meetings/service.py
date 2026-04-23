@@ -54,6 +54,59 @@ async def set_status(
     return meeting
 
 
+async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
+    from sqlalchemy import and_, case  # noqa: PLC0415
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+
+    DONE = ("done", "done_pending_review")
+
+    task_row = (await db.execute(
+        select(
+            func.count(Task.task_id).label("total"),
+            func.count(case((Task.status.in_(DONE), 1), else_=None)).label("completed"),
+            func.count(case((Task.task_type == "follow_up", 1), else_=None)).label("followups"),
+            func.count(case(
+                (and_(Task.task_type == "follow_up", Task.status.in_(DONE)), 1), else_=None
+            )).label("followups_done"),
+            func.count(case(
+                (and_(Task.is_overdue.is_(True), Task.status.not_in(DONE)), 1), else_=None
+            )).label("overdue"),
+            func.count(case((Task.status == "blocked", 1), else_=None)).label("blocked"),
+        )
+        .select_from(Task)
+        .join(Meeting, Task.meeting_id == Meeting.meeting_id)
+        .where(Meeting.organizer_id == user_id, Task.status != "pending_approval")
+    )).one()
+
+    per_mtg = (await db.execute(
+        select(
+            Meeting.meeting_id,
+            func.count(Task.task_id).label("total"),
+            func.count(case((Task.status.in_(DONE), 1), else_=None)).label("done"),
+        )
+        .select_from(Meeting)
+        .outerjoin(
+            Task,
+            and_(Task.meeting_id == Meeting.meeting_id, Task.status != "pending_approval"),
+        )
+        .where(Meeting.organizer_id == user_id)
+        .group_by(Meeting.meeting_id)
+    )).all()
+
+    ratios = [r.done / r.total for r in per_mtg if r.total > 0]
+    avg = round(sum(ratios) / len(ratios) * 100, 1) if ratios else 0.0
+
+    return {
+        "total_tasks": task_row.total,
+        "tasks_completed": task_row.completed,
+        "followup_tasks": task_row.followups,
+        "followup_completed": task_row.followups_done,
+        "overdue_tasks": task_row.overdue,
+        "blocked_tasks": task_row.blocked,
+        "avg_completion_ratio": avg,
+    }
+
+
 async def list_meetings(
     db: AsyncSession,
     organizer_id: uuid.UUID,
