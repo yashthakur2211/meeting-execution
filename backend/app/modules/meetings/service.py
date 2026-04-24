@@ -55,11 +55,13 @@ async def set_status(
 
 
 async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
+    from datetime import datetime, timedelta, timezone  # noqa: PLC0415
     from sqlalchemy import and_, case  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
 
     DONE = ("done", "done_pending_review")
 
+    # ── Task aggregates ────────────────────────────────────────────
     task_row = (await db.execute(
         select(
             func.count(Task.task_id).label("total"),
@@ -78,9 +80,13 @@ async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
         .where(Meeting.organizer_id == user_id, Task.status != "pending_approval")
     )).one()
 
+    # ── Per-meeting rows (ratios + recent meeting data) ────────────
     per_mtg = (await db.execute(
         select(
             Meeting.meeting_id,
+            Meeting.title,
+            Meeting.status,
+            Meeting.created_at,
             func.count(Task.task_id).label("total"),
             func.count(case((Task.status.in_(DONE), 1), else_=None)).label("done"),
         )
@@ -90,11 +96,49 @@ async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
             and_(Task.meeting_id == Meeting.meeting_id, Task.status != "pending_approval"),
         )
         .where(Meeting.organizer_id == user_id)
-        .group_by(Meeting.meeting_id)
+        .group_by(Meeting.meeting_id, Meeting.title, Meeting.status, Meeting.created_at)
+        .order_by(Meeting.created_at.desc())
     )).all()
 
     ratios = [r.done / r.total for r in per_mtg if r.total > 0]
     avg = round(sum(ratios) / len(ratios) * 100, 1) if ratios else 0.0
+
+    recent_meetings = [
+        {
+            "meeting_id": str(r.meeting_id),
+            "title": r.title,
+            "status": r.status,
+            "date": r.created_at.strftime("%b %d") if r.created_at else "",
+            "task_count": r.total,
+            "done_count": r.done,
+        }
+        for r in per_mtg[:5]
+    ]
+
+    # ── Weekly meetings (Mon–Sun of current UTC week) ──────────────
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    week_start = (now - timedelta(days=now.weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    weekly_rows = (await db.execute(
+        select(
+            func.date_trunc("day", Meeting.created_at).label("day"),
+            func.count(Meeting.meeting_id).label("cnt"),
+        )
+        .where(
+            Meeting.organizer_id == user_id,
+            Meeting.created_at >= week_start,
+        )
+        .group_by(func.date_trunc("day", Meeting.created_at))
+    )).all()
+
+    day_counts: dict[int, int] = {}
+    for row in weekly_rows:
+        day_dt = row.day
+        if hasattr(day_dt, "weekday"):
+            day_counts[day_dt.weekday()] = int(row.cnt)
+
+    weekly = [day_counts.get(i, 0) for i in range(7)]
 
     return {
         "total_tasks": task_row.total,
@@ -104,6 +148,9 @@ async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
         "overdue_tasks": task_row.overdue,
         "blocked_tasks": task_row.blocked,
         "avg_completion_ratio": avg,
+        "total_meetings": len(per_mtg),
+        "weekly_meetings": weekly,
+        "recent_meetings": recent_meetings,
     }
 
 

@@ -74,6 +74,15 @@ class DispatchOptions(BaseModel):
     send_report: bool = False
 
 
+class RecentMeetingStat(BaseModel):
+    meeting_id: str
+    title: str
+    status: str
+    date: str
+    task_count: int
+    done_count: int
+
+
 class DashboardStatsResponse(BaseModel):
     total_tasks: int
     tasks_completed: int
@@ -82,3 +91,6 @@ class DashboardStatsResponse(BaseModel):
     overdue_tasks: int
     blocked_tasks: int
     avg_completion_ratio: float
+    total_meetings: int = 0
+    weekly_meetings: list[int] = [0, 0, 0, 0, 0, 0, 0]
+    recent_meetings: list[RecentMeetingStat] = []

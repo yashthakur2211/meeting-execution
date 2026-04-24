@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 
+import httpx
+
 from openai import AsyncAzureOpenAI
-from openai import RateLimitError, APIStatusError
+from openai import RateLimitError, APIStatusError, APIConnectionError
 
 from app.config.settings import settings
 from app.core.logging import get_logger
@@ -56,6 +58,14 @@ class AzureOpenAIClient:
                 api_key=settings.AZURE_OPENAI_KEY,
                 api_version=settings.AZURE_OPENAI_API_VERSION,
                 max_retries=_MAX_RETRIES,
+                http_client=httpx.AsyncClient(
+                    limits=httpx.Limits(
+                        max_keepalive_connections=5,
+                        max_connections=10,
+                        keepalive_expiry=20,
+                    ),
+                    timeout=httpx.Timeout(120.0, connect=15.0),
+                ),
             )
         return self._client
 
@@ -188,6 +198,15 @@ class AzureOpenAIClient:
                 temperature=0.1,
                 max_tokens=4096,
             )
+        except APIConnectionError as exc:
+            log.warning(
+                "openai.connection_error",
+                endpoint=settings.AZURE_OPENAI_ENDPOINT,
+                deployment=settings.AZURE_OPENAI_DEPLOYMENT,
+                error=str(exc),
+            )
+            self._client = None  # force fresh client + connection pool on next retry
+            raise
         except RateLimitError:
             log.warning("openai.rate_limit")
             raise
