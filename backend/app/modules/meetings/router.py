@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
 from app.config.constants import MAX_AUDIO_SIZE_BYTES, SUPPORTED_AUDIO_FORMATS, MAX_TRANSCRIPT_SIZE_BYTES, SUPPORTED_TRANSCRIPT_FORMATS
-from app.core.celery_app import celery_app
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError
 from app.integrations.storage.azure_blob import blob_storage
@@ -139,7 +138,11 @@ async def upload_recording(
 
     # ── Enqueue AI pipeline (imported here to avoid circular import) ───────
     from app.workflows.processing_pipeline import start_processing_pipeline  # noqa: PLC0415
-    start_processing_pipeline(str(meeting_id))
+    try:
+        await start_processing_pipeline(str(meeting_id))
+    except Exception as _pipeline_exc:
+        import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
+        raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
 
     return UploadResponse(
         meeting_id=meeting_id,
@@ -277,7 +280,11 @@ async def upload_transcript(
 
         # ── Enqueue extraction pipeline ────────────────────────────────────
         from app.workflows.processing_pipeline import start_extraction_pipeline  # noqa: PLC0415
-        start_extraction_pipeline(str(meeting_id))
+        try:
+            await start_extraction_pipeline(str(meeting_id))
+        except Exception as _pipeline_exc:
+            import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
+            raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
 
     # Return a placeholder recording_id (no audio blob was uploaded)
     return UploadResponse(
@@ -312,18 +319,9 @@ async def cancel_processing(
             detail=f"Cannot cancel a meeting in '{meeting.status}' status.",
         )
 
-    # ── Revoke the Celery pipeline task ───────────────────────────────────────
-    # Terminate=True sends SIGTERM to the worker currently executing the task,
-    # killing it immediately rather than waiting for it to finish.
-    import redis as redis_lib  # noqa: PLC0415
-    from app.config.settings import settings as _settings  # noqa: PLC0415
-    from app.workflows.processing_pipeline import _pipeline_redis_key  # noqa: PLC0415
-
-    r = redis_lib.from_url(_settings.REDIS_URL, decode_responses=True)
-    task_id = r.get(_pipeline_redis_key(str(meeting_id)))
-    if task_id:
-        celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
-        r.delete(_pipeline_redis_key(str(meeting_id)))
+    # ── Terminate the Durable Functions orchestration ─────────────────────────
+    from app.workflows.processing_pipeline import terminate_pipeline  # noqa: PLC0415
+    await terminate_pipeline(str(meeting_id))
 
     await set_status(db, meeting, MeetingStatus.CANCELLED)
     return MeetingResponse.model_validate(meeting)
@@ -746,11 +744,16 @@ async def dispatch_emails(
             ),
         )
 
-    from app.core.celery_app import celery_app  # noqa: PLC0415
-    celery_app.send_task(
-        "app.jobs.email_tasks.dispatch_task_emails",
-        args=[str(meeting_id), options.model_dump()],
-        queue="email",
-    )
+    import httpx as _httpx  # noqa: PLC0415
+    from app.config.settings import settings as _s  # noqa: PLC0415
+    _headers = {"x-functions-key": _s.AZURE_FUNCTIONS_KEY} if _s.AZURE_FUNCTIONS_KEY else {}
+    async with _httpx.AsyncClient(timeout=15) as _client:
+        _resp = await _client.post(
+            f"{_s.AZURE_FUNCTIONS_BASE_URL}/api/dispatch/{meeting_id}",
+            json=options.model_dump(),
+            headers=_headers,
+        )
+        if _resp.status_code not in (200, 202):
+            _resp.raise_for_status()
 
     return {"message": "Email dispatch queued", "meeting_id": str(meeting_id)}

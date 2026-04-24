@@ -1,16 +1,14 @@
-"""Celery Beat scheduled tasks.
+"""Scheduled task helpers — called by Azure Functions timer triggers.
 
 All tasks are idempotent — safe to re-run on overlap or after a crash.
 
 The async _do_* functions accept an optional `db` session so tests can
 inject the test session directly; production creates its own session.
 
-Schedule (configured in celery_app.py beat_schedule):
+Schedule (configured as timer triggers in function_app.py):
   mark_overdue_tasks           — daily at 00:05 UTC
   auto_proceed_speaker_mapping — every 6 hours
   auto_complete_meetings       — daily at 00:15 UTC
-  send_reminder_emails_3d      — daily at 08:00 UTC (3-day window)
-  send_reminder_emails_1d      — daily at 08:00 UTC (1-day window)
   cleanup_expired_tokens       — weekly on Monday 03:00 UTC
 """
 
@@ -20,9 +18,7 @@ import contextlib
 from datetime import date, datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from app.core.celery_app import celery_app
 from app.core.logging import get_logger
-from app.jobs._loop import run_async
 import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 if TYPE_CHECKING:
@@ -42,10 +38,6 @@ async def _get_db(db: "AsyncSession | None" = None):
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
     async with AsyncSessionLocal() as session:
         yield session
-
-
-def _run(coro):
-    return run_async(coro)
 
 
 # ── 1. Mark overdue tasks ──────────────────────────────────────────────────────
@@ -83,17 +75,6 @@ async def _do_mark_overdue(db: "AsyncSession | None" = None) -> dict:
     return {"marked_overdue": count}
 
 
-@celery_app.task(
-    name="app.jobs.scheduled_tasks.mark_overdue_tasks",
-    queue="celery",
-)
-def mark_overdue_tasks() -> dict:
-    """Set is_overdue=True on ACTIVE/APPROVED tasks whose due_date has passed."""
-    try:
-        return _run(_do_mark_overdue())
-    except Exception as exc:
-        log.error("scheduled.overdue_failed", error=str(exc))
-        raise
 
 
 # ── 2. Auto-proceed speaker mapping (72h timeout) ─────────────────────────────
@@ -140,17 +121,6 @@ async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     return {"auto_proceeded": proceeded}
 
 
-@celery_app.task(
-    name="app.jobs.scheduled_tasks.auto_proceed_speaker_mapping",
-    queue="celery",
-)
-def auto_proceed_speaker_mapping() -> dict:
-    """Auto-proceed meetings stuck in NEEDS_SPEAKER_MAPPING for > AUTO_PROCEED_HOURS."""
-    try:
-        return _run(_do_auto_proceed())
-    except Exception as exc:
-        log.error("scheduled.auto_proceed_job_failed", error=str(exc))
-        raise
 
 
 # ── 3. Auto-complete meetings ──────────────────────────────────────────────────
@@ -203,17 +173,6 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
     return {"auto_completed": completed_count}
 
 
-@celery_app.task(
-    name="app.jobs.scheduled_tasks.auto_complete_meetings",
-    queue="celery",
-)
-def auto_complete_meetings() -> dict:
-    """Mark meetings as COMPLETED when all tasks are DONE or CANCELLED."""
-    try:
-        return _run(_do_auto_complete())
-    except Exception as exc:
-        log.error("scheduled.auto_complete_failed", error=str(exc))
-        raise
 
 
 # ── 4. Token cleanup ───────────────────────────────────────────────────────────
@@ -245,14 +204,3 @@ async def _do_cleanup_tokens(db: "AsyncSession | None" = None) -> dict:
     return {"tokens_deleted": count}
 
 
-@celery_app.task(
-    name="app.jobs.scheduled_tasks.cleanup_expired_tokens",
-    queue="celery",
-)
-def cleanup_expired_tokens() -> dict:
-    """Purge expired and revoked SecureTaskTokens from the database."""
-    try:
-        return _run(_do_cleanup_tokens())
-    except Exception as exc:
-        log.error("scheduled.token_cleanup_failed", error=str(exc))
-        raise

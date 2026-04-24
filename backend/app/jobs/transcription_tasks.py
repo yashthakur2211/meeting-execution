@@ -1,40 +1,25 @@
-"""Celery tasks for meeting transcription and speaker auto-mapping.
+"""Activity function for meeting transcription and speaker auto-mapping.
 
 Pipeline position: Step 1 of 4
     transcribe_audio → extract_tasks → generate_summary → finalize_processing
 
-This task:
-1. Loads the recording blob URL from the DB.
-2. Calls Azure Speech Batch Transcription API.
-3. Saves diarized segments to transcript_segments.
-4. Attempts automatic speaker → attendee name matching.
-5. If any speakers remain unidentified, sets status = NEEDS_SPEAKER_MAPPING.
-6. Otherwise returns meeting_id for the next chain step (extract_tasks).
+Called by Azure Durable Functions activity in function_app.py.
 """
 
 import re
 import uuid
 
-from celery import Task
 from sqlalchemy import select
 
 from app.common.enums import MeetingStatus
-from app.core.celery_app import celery_app
 from app.core.logging import get_logger
-from app.jobs._loop import run_async
 import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 log = get_logger(__name__)
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-def _run_async(coro):
-    return run_async(coro)
-
-
 async def _do_transcribe(meeting_id: str) -> str:
-    """Core async transcription logic — called by the Celery task."""
+    """Core async transcription logic."""
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
     from app.integrations.azure_speech.client import azure_speech_client  # noqa: PLC0415
     from app.integrations.storage.azure_blob import blob_storage  # noqa: PLC0415
@@ -151,100 +136,3 @@ def _match_speaker_to_attendee(
                 return attendee_names[name]
 
     return None
-
-
-# ── Celery tasks ───────────────────────────────────────────────────────────────
-
-@celery_app.task(
-    bind=True,
-    name="app.jobs.transcription_tasks.transcribe_audio",
-    max_retries=3,
-    default_retry_delay=60,
-    queue="pipeline",
-)
-def transcribe_audio(self: Task, meeting_id: str) -> str:
-    """Celery entry point for transcription.
-
-    Retries up to 3 times on transient errors (network, Azure throttle).
-    On permanent failure, raises so the chain's error handler fires.
-    """
-    try:
-        return _run_async(_do_transcribe(meeting_id))
-    except Exception as exc:
-        log.error(
-            "transcription.failed",
-            meeting_id=meeting_id,
-            error=str(exc),
-            attempt=self.request.retries,
-        )
-        raise self.retry(exc=exc)
-
-
-@celery_app.task(
-    name="app.jobs.transcription_tasks.handle_pipeline_failure",
-    queue="pipeline",
-)
-def handle_pipeline_failure(request, exc, traceback) -> None:  # type: ignore[no-untyped-def]
-    """Called by Celery when any step in the processing chain fails permanently.
-
-    Sets meeting.status = PROCESSING_FAILED so the organiser sees an error state.
-    """
-    # Extract meeting_id from the failed task's args
-    meeting_id: str | None = None
-    if request.args:
-        meeting_id = str(request.args[0])
-
-    log.error(
-        "pipeline.failed",
-        meeting_id=meeting_id,
-        error=str(exc),
-    )
-
-    if not meeting_id:
-        return
-
-    async def _set_failed(mid: str) -> None:
-        from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-        from app.modules.meetings.models import Meeting  # noqa: PLC0415
-
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(
-                select(Meeting).where(Meeting.meeting_id == uuid.UUID(mid))
-            )
-            meeting = result.scalar_one_or_none()
-            if meeting:
-                if meeting.status == MeetingStatus.CANCELLED.value:
-                    log.info("pipeline.failure_skipped", meeting_id=mid, reason="cancelled")
-                    return
-                meeting.status = MeetingStatus.PROCESSING_FAILED.value
-                await db.commit()
-
-    _run_async(_set_failed(meeting_id))
-
-
-@celery_app.task(
-    name="app.jobs.transcription_tasks.re_extract_with_mappings",
-    queue="pipeline",
-)
-def re_extract_with_mappings(meeting_id: str) -> str:
-    """Re-run extraction after speaker mapping is submitted.
-
-    Called by the speakers module once all labels are resolved.
-    Rebuilds the formatted transcript with real identities, then
-    chains into extract_tasks again.
-    """
-    log.info("pipeline.re_extract", meeting_id=meeting_id)
-
-    from app.workflows.processing_pipeline import start_processing_pipeline  # noqa: PLC0415
-    # Skip transcription (already done) — start from extraction
-    from celery import chain, signature  # noqa: PLC0415
-
-    chain(
-        signature("app.jobs.extraction_tasks.extract_tasks", args=[meeting_id]),
-        signature("app.jobs.summary_tasks.generate_summary"),
-        signature("app.jobs.extraction_tasks.finalize_processing"),
-    ).on_error(
-        signature("app.jobs.transcription_tasks.handle_pipeline_failure")
-    ).delay()
-
-    return meeting_id

@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
@@ -120,16 +120,17 @@ async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
     week_start = (now - timedelta(days=now.weekday())).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
+    _day = func.date_trunc(literal_column("'day'"), Meeting.created_at)
     weekly_rows = (await db.execute(
         select(
-            func.date_trunc("day", Meeting.created_at).label("day"),
+            _day.label("day"),
             func.count(Meeting.meeting_id).label("cnt"),
         )
         .where(
             Meeting.organizer_id == user_id,
             Meeting.created_at >= week_start,
         )
-        .group_by(func.date_trunc("day", Meeting.created_at))
+        .group_by(_day)
     )).all()
 
     day_counts: dict[int, int] = {}
