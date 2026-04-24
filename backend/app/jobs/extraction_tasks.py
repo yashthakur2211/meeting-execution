@@ -1,40 +1,22 @@
-"""Celery tasks for GPT-4o task extraction and pipeline finalization.
+"""Activity functions for GPT-4o task extraction and pipeline finalization.
 
 Pipeline position: Steps 2 and 4 of 4
     transcribe_audio → extract_tasks → generate_summary → finalize_processing
 
-extract_tasks:
-1. Loads the formatted transcript (with speaker names resolved via SpeakerMapping).
-2. Loads attendee list (name → email) for the model to resolve identities.
-3. Calls AzureOpenAIClient.extract_from_transcript().
-4. Persists extracted tasks via tasks.service.create_tasks_from_extraction().
-5. Stores meeting_confidence_score (mean confidence of all extracted tasks).
-6. Passes meeting_id forward in the chain.
-
-finalize_processing:
-- Sets meeting.status = NEEDS_REVIEW so the organizer sees the review UI.
+Called by Azure Durable Functions activities in function_app.py.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from celery import Task
 from sqlalchemy import select
 
 from app.common.enums import MeetingStatus
-from app.core.celery_app import celery_app
 from app.core.logging import get_logger
-from app.jobs._loop import run_async
 import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 log = get_logger(__name__)
-
-
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-def _run_async(coro):
-    return run_async(coro)
 
 
 async def _do_extract(meeting_id: str) -> str:
@@ -130,23 +112,10 @@ async def _do_extract(meeting_id: str) -> str:
 
         await db.commit()
 
-        # ── Pass summary to next pipeline step via Redis ────────────────────
-        # Transient ORM attributes don't survive across Celery task boundaries
-        # (each step opens a fresh DB session).  Store in Redis instead so
-        # generate_summary can read it without a second LLM call.
-        if result.summary:
-            import json as _json  # noqa: PLC0415
-            import redis as _redis  # noqa: PLC0415
-            from app.config.settings import settings as _s  # noqa: PLC0415
-            r = _redis.from_url(_s.REDIS_URL, decode_responses=True)
-            r.setex(
-                f"pipeline_summary:{meeting_id}",
-                3600,  # 1-hour TTL; deleted by generate_summary after use
-                _json.dumps({"summary": result.summary}),
-            )
-
     log.info("extraction.complete", meeting_id=meeting_id, tasks_count=len(all_tasks))
-    return meeting_id
+    # Return summary text alongside meeting_id — the orchestrator passes it
+    # directly to generate_summary so no Redis inter-step storage is needed.
+    return {"meeting_id": meeting_id, "summary": result.summary or ""}
 
 
 async def _persist_insights(db, meeting_id: uuid.UUID, result) -> None:
@@ -205,40 +174,3 @@ async def _do_finalize(meeting_id: str) -> str:
     return meeting_id
 
 
-# ── Celery tasks ───────────────────────────────────────────────────────────────
-
-@celery_app.task(
-    bind=True,
-    name="app.jobs.extraction_tasks.extract_tasks",
-    max_retries=3,
-    default_retry_delay=30,
-    queue="pipeline",
-)
-def extract_tasks(self: Task, meeting_id: str) -> str:
-    """Celery entry point for GPT-4o extraction.
-
-    Retries up to 3 times on transient errors (rate limits, network).
-    """
-    try:
-        return _run_async(_do_extract(meeting_id))
-    except Exception as exc:
-        log.error(
-            "extraction.failed",
-            meeting_id=meeting_id,
-            error=str(exc),
-            attempt=self.request.retries,
-        )
-        raise self.retry(exc=exc)
-
-
-@celery_app.task(
-    name="app.jobs.extraction_tasks.finalize_processing",
-    queue="pipeline",
-)
-def finalize_processing(meeting_id: str) -> str:
-    """Final pipeline step — sets meeting to NEEDS_REVIEW."""
-    try:
-        return _run_async(_do_finalize(meeting_id))
-    except Exception as exc:
-        log.error("finalize.failed", meeting_id=meeting_id, error=str(exc))
-        raise

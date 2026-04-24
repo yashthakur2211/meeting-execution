@@ -93,6 +93,13 @@ class Settings(BaseSettings):
     SENDGRID_API_KEY: str = ""
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = "noreply@meetingplatform.com"
+
+    # ── Azure Durable Functions ────────────────────────────────────────────
+    # Base URL of the Azure Functions app.  Locally this is the Functions
+    # host (default port 7071).  In production set to the Functions app URL.
+    AZURE_FUNCTIONS_BASE_URL: str = "http://localhost:7071"
+    # Optional function key for production (set AZURE_FUNCTIONS_KEY in .env)
+    AZURE_FUNCTIONS_KEY: str = ""
     EMAIL_FROM_NAME: str = "Meeting Platform"
 
     # SMTP (MailHog/Mailpit for local dev; also used as final fallback)

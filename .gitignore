@@ -57,3 +57,6 @@ temp/
 
 # Claude Code memory / session data
 .claude/
+
+# Azure Functions local settings (contains secrets)
+backend/local.settings.json

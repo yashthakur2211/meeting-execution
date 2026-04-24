@@ -199,14 +199,29 @@ async def submit_mappings(
 
 
 def _trigger_re_extraction(meeting_id: str) -> None:
-    """Fire the re_extract_with_mappings Celery task (import at call time)."""
-    from app.core.celery_app import celery_app  # noqa: PLC0415
+    """Trigger extraction pipeline via Azure Durable Functions HTTP starter."""
+    import asyncio  # noqa: PLC0415
+    import httpx  # noqa: PLC0415
+    from app.config.settings import settings  # noqa: PLC0415
+    from app.core.logging import get_logger  # noqa: PLC0415
 
-    celery_app.send_task(
-        "app.jobs.transcription_tasks.re_extract_with_mappings",
-        args=[meeting_id],
-        queue="pipeline",
-    )
+    log = get_logger(__name__)
+    url = f"{settings.AZURE_FUNCTIONS_BASE_URL}/api/start/extraction/{meeting_id}"
+    headers = {"x-functions-key": settings.AZURE_FUNCTIONS_KEY} if settings.AZURE_FUNCTIONS_KEY else {}
+
+    async def _post() -> None:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.post(url, headers=headers)
+            resp.raise_for_status()
+
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            loop.create_task(_post())
+        else:
+            loop.run_until_complete(_post())
+    except Exception as exc:
+        log.error("pipeline.re_extract_trigger_failed", meeting_id=meeting_id, error=str(exc))
 
 
 # ── Auto-proceed fallback ──────────────────────────────────────────────────────

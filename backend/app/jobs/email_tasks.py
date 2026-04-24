@@ -1,13 +1,13 @@
-"""Celery tasks for sending task-assignment and reminder emails.
+"""Activity functions for sending task-assignment and reminder emails.
 
-dispatch_task_emails:
+_do_dispatch:
   - Groups APPROVED tasks by assignee_email
   - Generates a secure token per task
   - Builds personalized HTML email (task list + done/blocked links)
   - Sends via EmailClient
   - Sets task status → ACTIVE
 
-send_reminder_emails (called by Celery Beat scheduler):
+_do_send_reminders (called by Azure Functions timer triggers):
   - Finds ACTIVE tasks with due dates matching REMINDER_DAYS_BEFORE=[3, 1]
   - Generates fresh tokens and sends reminder emails
 """
@@ -18,19 +18,13 @@ import uuid
 from collections import defaultdict
 from urllib.parse import urlencode
 
-from app.core.celery_app import celery_app
 from app.core.logging import get_logger
-from app.jobs._loop import run_async
 import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 log = get_logger(__name__)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
-
-def _run_async(coro):
-    return run_async(coro)
-
 
 def _safe_header(value: str) -> str:
     """Strip CR/LF from user-controlled strings used in email headers."""
@@ -610,44 +604,6 @@ async def _do_send_followup_reminders() -> dict:
     return {"sent": sent_count}
 
 
-# ── Celery tasks ───────────────────────────────────────────────────────────────
-
-@celery_app.task(
-    bind=True,
-    name="app.jobs.email_tasks.dispatch_task_emails",
-    max_retries=3,
-    default_retry_delay=60,
-    queue="email",
-)
-def dispatch_task_emails(self, meeting_id: str, options: dict | None = None) -> dict:
-    """Send emails according to dispatch options (tasks, follow-ups, summary, report)."""
-    try:
-        result = _run_async(_do_dispatch(meeting_id, options))
-        log.info("dispatch.complete", meeting_id=meeting_id, **result)
-        return result
-    except Exception as exc:
-        log.error("dispatch.failed", meeting_id=meeting_id, error=str(exc))
-        raise self.retry(exc=exc)
-
-
-@celery_app.task(
-    name="app.jobs.email_tasks.send_reminder_emails",
-    queue="email",
-)
-def send_reminder_emails(days_before: int = 1) -> dict:
-    """Send reminder emails for tasks due in `days_before` days.
-
-    Called by Celery Beat on a daily schedule (once for each value in
-    REMINDER_DAYS_BEFORE).
-    """
-    try:
-        result = _run_async(_do_send_reminders(days_before))
-        log.info("reminders.complete", days_before=days_before, **result)
-        return result
-    except Exception as exc:
-        log.error("reminders.failed", days_before=days_before, error=str(exc))
-        raise
-
 
 # ── Async core: halftime reminders ────────────────────────────────────────────
 
@@ -926,68 +882,3 @@ async def _do_notify_proof_submitted(task_id: str) -> dict:
             return {"sent": 0}
 
 
-@celery_app.task(
-    name="app.jobs.email_tasks.send_followup_reminders",
-    queue="email",
-)
-def send_followup_reminders() -> dict:
-    """Send 'Did you follow up?' check-in emails for overdue follow-up tasks.
-
-    Called by Celery Beat daily — asks owners whether they completed the follow-up
-    and provides one-click Done / In Progress / Blocked links.
-    """
-    try:
-        result = _run_async(_do_send_followup_reminders())
-        log.info("followup_reminders.complete", **result)
-        return result
-    except Exception as exc:
-        log.error("followup_reminders.failed", error=str(exc))
-        raise
-
-
-@celery_app.task(
-    name="app.jobs.email_tasks.send_followup_halftime_reminders",
-    queue="email",
-)
-def send_followup_halftime_reminders() -> dict:
-    """Send halftime deadline reminders for ACTIVE follow-up tasks."""
-    try:
-        result = _run_async(_do_send_followup_halftime_reminders())
-        log.info("followup_halftime.complete", **result)
-        return result
-    except Exception as exc:
-        log.error("followup_halftime.failed", error=str(exc))
-        raise
-
-
-@celery_app.task(
-    name="app.jobs.email_tasks.escalate_overdue_followups",
-    queue="email",
-)
-def escalate_overdue_followups() -> dict:
-    """Email meeting organizer for each overdue follow-up that hasn't been escalated yet."""
-    try:
-        result = _run_async(_do_escalate_overdue_followups())
-        log.info("followup_escalation.complete", **result)
-        return result
-    except Exception as exc:
-        log.error("followup_escalation.failed", error=str(exc))
-        raise
-
-
-@celery_app.task(
-    name="app.jobs.email_tasks.notify_proof_submitted",
-    queue="email",
-)
-def notify_proof_submitted(task_id: str) -> dict:
-    """Notify organizer when an assignee submits proof for a follow-up task.
-
-    Called directly (not on a schedule) from the apply_token_status_update endpoint.
-    """
-    try:
-        result = _run_async(_do_notify_proof_submitted(task_id))
-        log.info("proof_submitted.complete", task_id=task_id, **result)
-        return result
-    except Exception as exc:
-        log.error("proof_submitted.failed", task_id=task_id, error=str(exc))
-        raise
