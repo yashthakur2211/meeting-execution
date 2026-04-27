@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Zap, LayoutDashboard, Calendar, Settings, LogOut,
+  Zap, LayoutDashboard, Calendar, CalendarDays, Settings, LogOut,
   ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
@@ -200,6 +200,7 @@ export function Layout() {
           {collapsed && <div style={{ height: 8 }} />}
           <SidebarNavItem to="/dashboard" label="Dashboard" icon={LayoutDashboard} collapsed={collapsed} />
           <SidebarNavItem to="/meetings"  label="Meetings"  icon={Calendar}         collapsed={collapsed} />
+          <SidebarNavItem to="/calendar" label="Calendar"  icon={CalendarDays}     collapsed={collapsed} />
           <SidebarNavItem to="/settings"  label="Settings"  icon={Settings}         collapsed={collapsed} disabled />
         </nav>
 
