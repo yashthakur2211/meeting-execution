@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Mail, Users, FileText, BarChart2, Send } from 'lucide-react'
-import { clsx } from 'clsx'
 
 export interface DispatchOptions {
   send_tasks: boolean
@@ -51,9 +50,9 @@ export function DispatchModal({ isOpen, onClose, onDispatch, isPending }: Props)
     send_summary: false,
     send_report: false,
   })
+  const [hovered, setHovered] = useState<string | null>(null)
 
   const noneSelected = !Object.values(options).some(Boolean)
-
   const toggle = (key: keyof DispatchOptions) =>
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }))
 
@@ -67,108 +66,219 @@ export function DispatchModal({ isOpen, onClose, onDispatch, isPending }: Props)
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
+            style={{
+              position: 'fixed', inset: 0, zIndex: 40,
+              background: 'rgba(14,30,54,0.32)', backdropFilter: 'blur(6px)',
+            }}
             onClick={onClose}
           />
 
           {/* Panel */}
           <motion.div
             key="panel"
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+            style={{
+              position: 'fixed', inset: 0, zIndex: 50,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              padding: 16,
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div style={{
+              width: '100%', maxWidth: 440,
+              borderRadius: 22,
+              border: '1.5px solid rgba(6,182,212,0.2)',
+              background: 'rgba(255,255,255,0.98)',
+              boxShadow: '0 24px 64px rgba(6,182,212,0.12), 0 4px 16px rgba(0,0,0,0.08)',
+              overflow: 'hidden',
+            }}>
+
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50">
-                    <Send size={15} className="text-brand-600" />
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '18px 20px 16px',
+                borderBottom: '1px solid rgba(6,182,212,0.12)',
+                background: 'linear-gradient(135deg, rgba(236,254,255,0.8), rgba(240,249,255,0.8))',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{
+                    width: 34, height: 34, borderRadius: 10, flexShrink: 0,
+                    background: 'linear-gradient(135deg,#06b6d4,#0284c7)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxShadow: '0 2px 8px rgba(6,182,212,0.35)',
+                  }}>
+                    <Send size={15} color="#fff" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900">Send Emails</h2>
-                    <p className="text-xs text-slate-500">Select what to send</p>
+                    <p style={{ fontSize: 14, fontWeight: 800, color: '#0c4a6e', margin: 0 }}>Send Emails</p>
+                    <p style={{ fontSize: 11, color: '#0891b2', margin: 0 }}>Select what to send</p>
                   </div>
                 </div>
                 <button
                   onClick={onClose}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                  style={{
+                    background: 'rgba(6,182,212,0.08)', border: '1px solid rgba(6,182,212,0.15)',
+                    borderRadius: 8, padding: 6, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#0891b2',
+                  }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(6,182,212,0.15)' }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(6,182,212,0.08)' }}
                 >
-                  <X size={15} />
+                  <X size={14} />
                 </button>
               </div>
 
-              {/* Options */}
-              <div className="space-y-2 p-4">
-                {OPTIONS.map(({ key, icon: Icon, label, description }) => {
+              {/* Option Cards */}
+              <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {OPTIONS.map(({ key, icon: Icon, label, description }, idx) => {
                   const checked = options[key]
+                  const isHovered = hovered === key
                   return (
-                    <button
+                    <motion.button
                       key={key}
+                      layout
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.06, duration: 0.2 }}
                       onClick={() => toggle(key)}
-                      className={clsx(
-                        'flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-all duration-150',
-                        checked
-                          ? 'border-brand-200 bg-brand-50'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
-                      )}
+                      onMouseEnter={() => setHovered(key)}
+                      onMouseLeave={() => setHovered(null)}
+                      style={{
+                        width: '100%', textAlign: 'left', cursor: 'pointer',
+                        padding: '12px 14px',
+                        borderRadius: 14,
+                        border: checked
+                          ? '1.5px solid rgba(6,182,212,0.4)'
+                          : '1.5px solid rgba(226,232,240,0.8)',
+                        background: checked
+                          ? 'linear-gradient(135deg, rgba(236,254,255,0.9), rgba(224,242,254,0.7))'
+                          : isHovered
+                            ? 'rgba(248,250,252,0.9)'
+                            : 'rgba(255,255,255,0.8)',
+                        boxShadow: checked
+                          ? '0 2px 12px rgba(6,182,212,0.10), inset 0 0 0 1px rgba(6,182,212,0.08)'
+                          : isHovered
+                            ? '0 2px 8px rgba(0,0,0,0.04)'
+                            : 'none',
+                        display: 'flex', alignItems: 'flex-start', gap: 12,
+                        transition: 'all 0.18s ease',
+                        position: 'relative', overflow: 'hidden',
+                      }}
                     >
+                      {/* Subtle glow when checked */}
+                      {checked && (
+                        <div style={{
+                          position: 'absolute', top: 0, right: 0,
+                          width: '50%', height: '100%',
+                          background: 'radial-gradient(ellipse at right center, rgba(6,182,212,0.06), transparent)',
+                          pointerEvents: 'none',
+                        }} />
+                      )}
+
                       {/* Checkbox */}
-                      <div
-                        className={clsx(
-                          'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors',
-                          checked
-                            ? 'border-brand-600 bg-brand-600'
-                            : 'border-slate-300 bg-white',
-                        )}
-                      >
-                        {checked && (
-                          <svg viewBox="0 0 10 8" className="h-2.5 w-2.5 fill-none stroke-white stroke-2">
-                            <polyline points="1,4 4,7 9,1" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        )}
+                      <div style={{
+                        width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                        marginTop: 2,
+                        border: checked ? '2px solid #0891b2' : '2px solid #cbd5e1',
+                        background: checked
+                          ? 'linear-gradient(135deg,#06b6d4,#0284c7)'
+                          : 'white',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        transition: 'all 0.15s ease',
+                        boxShadow: checked ? '0 1px 6px rgba(6,182,212,0.3)' : 'none',
+                      }}>
+                        <AnimatePresence>
+                          {checked && (
+                            <motion.svg
+                              initial={{ scale: 0, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0, opacity: 0 }}
+                              transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                              viewBox="0 0 10 8" style={{ width: 10, height: 8 }}
+                              fill="none" stroke="white" strokeWidth="2"
+                            >
+                              <polyline points="1,4 4,7 9,1" strokeLinecap="round" strokeLinejoin="round" />
+                            </motion.svg>
+                          )}
+                        </AnimatePresence>
                       </div>
 
-                      {/* Icon + text */}
-                      <div className="flex items-start gap-2.5">
-                        <Icon
-                          size={15}
-                          className={clsx(
-                            'mt-0.5 shrink-0 transition-colors',
-                            checked ? 'text-brand-600' : 'text-slate-400',
-                          )}
-                        />
+                      {/* Icon + Text */}
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1 }}>
+                        <div style={{
+                          width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                          background: checked
+                            ? 'linear-gradient(135deg, rgba(6,182,212,0.15), rgba(2,132,199,0.12))'
+                            : 'rgba(241,245,249,0.8)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          transition: 'background 0.15s',
+                        }}>
+                          <Icon size={14} color={checked ? '#0891b2' : '#94a3b8'} />
+                        </div>
                         <div>
-                          <p className={clsx('text-sm font-medium', checked ? 'text-slate-900' : 'text-slate-700')}>
+                          <p style={{
+                            fontSize: 13, fontWeight: 700,
+                            color: checked ? '#0c4a6e' : '#374151',
+                            margin: 0, transition: 'color 0.15s',
+                          }}>
                             {label}
                           </p>
-                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{description}</p>
+                          <p style={{
+                            fontSize: 11, color: checked ? '#0369a1' : '#6b7280',
+                            marginTop: 2, lineHeight: 1.45,
+                          }}>
+                            {description}
+                          </p>
                         </div>
                       </div>
-                    </button>
+                    </motion.button>
                   )
                 })}
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
+                padding: '12px 16px 16px',
+                borderTop: '1px solid rgba(6,182,212,0.1)',
+              }}>
                 <button
                   onClick={onClose}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+                  style={{
+                    padding: '8px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+                    border: '1.5px solid rgba(6,182,212,0.2)',
+                    background: 'white', color: '#64748b', cursor: 'pointer',
+                    transition: 'all 0.15s',
+                  }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f8fafc' }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'white' }}
                 >
                   Cancel
                 </button>
-                <button
+                <motion.button
                   onClick={() => onDispatch(options)}
                   disabled={noneSelected || isPending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 active:scale-95 disabled:opacity-50 transition-all"
+                  whileHover={!noneSelected && !isPending ? { scale: 1.02 } : {}}
+                  whileTap={!noneSelected && !isPending ? { scale: 0.97 } : {}}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 7,
+                    padding: '8px 20px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+                    border: 'none',
+                    background: noneSelected || isPending
+                      ? '#cbd5e1'
+                      : 'linear-gradient(135deg,#06b6d4,#0284c7)',
+                    color: 'white', cursor: noneSelected || isPending ? 'not-allowed' : 'pointer',
+                    boxShadow: noneSelected || isPending ? 'none' : '0 2px 12px rgba(6,182,212,0.35)',
+                    transition: 'background 0.2s, box-shadow 0.2s',
+                  }}
                 >
                   <Send size={13} />
                   {isPending ? 'Sending…' : 'Send'}
-                </button>
+                </motion.button>
               </div>
             </div>
           </motion.div>

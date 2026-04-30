@@ -67,6 +67,19 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
     sent_count = 0
     skipped_count = 0
 
+    # ── Generate summary on-demand if it doesn't exist yet ────────────────────
+    # Happens when the pipeline was skipped in local dev or the summary step
+    # failed. We create it now so the summary email can still be dispatched.
+    if send_summary:
+        from sqlalchemy import select as _sel  # noqa: PLC0415
+        from app.modules.summaries.models import MeetingSummary as _MS  # noqa: PLC0415
+        async with AsyncSessionLocal() as _pre_db:
+            _existing = await _pre_db.execute(_sel(_MS).where(_MS.meeting_id == mid))
+            if not _existing.scalar_one_or_none():
+                log.info("dispatch.generating_summary_on_demand", meeting_id=meeting_id)
+                from app.jobs.summary_tasks import _do_generate_summary  # noqa: PLC0415
+                await _do_generate_summary(meeting_id)
+
     async with AsyncSessionLocal() as db:
         meeting_result = await db.execute(select(Meeting).where(Meeting.meeting_id == mid))
         meeting = meeting_result.scalar_one()

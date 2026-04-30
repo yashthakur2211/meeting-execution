@@ -249,6 +249,23 @@ export const calendarApi = {
     api.post(`/calendar/events/${eventId}/process`),
 }
 
+export const subscriptionApi = {
+  current: () => api.get('/subscription/current'),
+
+  usage: () => api.get('/subscription/usage'),
+
+  plans: () => api.get('/subscription/plans'),
+
+  mockUpgrade: (planId: string, billingCycle = 'mock') =>
+    api.post('/subscription/mock-upgrade', { plan_id: planId, billing_cycle: billingCycle }),
+
+  mockDowngrade: (planId: string) =>
+    api.post('/subscription/mock-downgrade', { plan_id: planId, billing_cycle: 'mock' }),
+
+  checkFeature: (feature: string) =>
+    api.post('/subscription/check-feature', { feature }),
+}
+
 export const tasksApi = {
   list: (meetingId: string, page = 1, pageSize = 50) =>
     api.get(`/meetings/${meetingId}/tasks`, {

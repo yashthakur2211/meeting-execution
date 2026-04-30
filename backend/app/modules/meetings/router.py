@@ -23,6 +23,7 @@ from app.modules.attendance.service import (
     upsert_attendees,
 )
 from app.modules.auth.dependencies import CurrentUser
+from app.modules.subscription.dependencies import MeetingQuota
 from app.modules.meetings.schemas import (
     CreateMeetingRequest,
     DashboardStatsResponse,
@@ -54,6 +55,7 @@ async def create(
     payload: CreateMeetingRequest,
     current_user: CurrentUser,
     db: DbDep,
+    _quota: MeetingQuota,
 ) -> MeetingResponse:
     """Create a new meeting record (no recording yet)."""
     meeting = await create_meeting(db, payload, current_user.user_id)
@@ -99,6 +101,10 @@ async def upload_recording(
             detail=f"File exceeds maximum size of {MAX_AUDIO_SIZE_BYTES // (1024*1024)} MB.",
         )
 
+    # ── Check audio-minutes quota ──────────────────────────────────────────
+    from app.modules.subscription.service import check_audio_quota, increment_audio_minutes  # noqa: PLC0415
+    await check_audio_quota(db, current_user.user_id, len(file_bytes))
+
     # ── Parse attendees file (CSV / Excel / ICS, optional) ────────────────
     if attendees_file:
         att_bytes = await attendees_file.read()
@@ -133,16 +139,24 @@ async def upload_recording(
     # ── Persist recording record ───────────────────────────────────────────
     recording = await create_recording(db, meeting_id, blob_url, suffix.lstrip("."))
 
+    # ── Track audio minutes used ───────────────────────────────────────────
+    await increment_audio_minutes(db, current_user.user_id, len(file_bytes))
+
     # ── Mark meeting as processing ─────────────────────────────────────────
     await set_status(db, meeting, MeetingStatus.PROCESSING)
 
     # ── Enqueue AI pipeline (imported here to avoid circular import) ───────
-    from app.workflows.processing_pipeline import start_processing_pipeline  # noqa: PLC0415
+    from app.workflows.processing_pipeline import start_processing_pipeline, is_local_dev  # noqa: PLC0415
     try:
         await start_processing_pipeline(str(meeting_id))
     except Exception as _pipeline_exc:
         import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
         raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
+
+    # In local dev the pipeline is skipped; advance to needs_review so the
+    # frontend stops polling and the meeting becomes usable.
+    if is_local_dev():
+        await set_status(db, meeting, MeetingStatus.NEEDS_REVIEW)
 
     return UploadResponse(
         meeting_id=meeting_id,
@@ -279,12 +293,17 @@ async def upload_transcript(
         await set_status(db, meeting, MeetingStatus.PROCESSING)
 
         # ── Enqueue extraction pipeline ────────────────────────────────────
-        from app.workflows.processing_pipeline import start_extraction_pipeline  # noqa: PLC0415
+        from app.workflows.processing_pipeline import start_extraction_pipeline, is_local_dev  # noqa: PLC0415
         try:
             await start_extraction_pipeline(str(meeting_id))
         except Exception as _pipeline_exc:
             import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
             raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
+
+        # In local dev the pipeline is skipped; advance to needs_review so the
+        # frontend stops polling and the meeting becomes usable.
+        if is_local_dev():
+            await set_status(db, meeting, MeetingStatus.NEEDS_REVIEW)
 
     # Return a placeholder recording_id (no audio blob was uploaded)
     return UploadResponse(

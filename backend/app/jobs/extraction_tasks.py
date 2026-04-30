@@ -89,6 +89,29 @@ async def _do_extract(meeting_id: str) -> str:
             decisions=len(result.decisions),
         )
 
+        # ── Enforce task quota before creation ────────────────────────────
+        if meeting.organizer_id:
+            from app.modules.subscription.service import get_task_slots_remaining  # noqa: PLC0415
+            slots = await get_task_slots_remaining(db, meeting.organizer_id)
+            if slots == 0:
+                log.warning("extraction.task_quota_full", meeting_id=meeting_id)
+                result.tasks = []
+                result.follow_ups = []
+            elif slots != -1:
+                total_wanted = len(result.tasks) + len(result.follow_ups)
+                if total_wanted > slots:
+                    # Fill regular tasks first, then follow-ups with remaining slots
+                    task_cap = min(len(result.tasks), slots)
+                    followup_cap = max(0, slots - task_cap)
+                    result.tasks = result.tasks[:task_cap]
+                    result.follow_ups = result.follow_ups[:followup_cap]
+                    log.info(
+                        "extraction.task_quota_truncated",
+                        meeting_id=meeting_id,
+                        wanted=total_wanted,
+                        allowed=slots,
+                    )
+
         # ── Persist regular tasks ──────────────────────────────────────────
         tasks = await create_tasks_from_extraction(
             db, mid, result, created_by=meeting.organizer_id
@@ -99,6 +122,11 @@ async def _do_extract(meeting_id: str) -> str:
             db, mid, result, created_by=meeting.organizer_id
         )
         all_tasks = tasks + follow_up_tasks
+
+        # ── Track tasks against monthly quota ──────────────────────────────
+        if all_tasks and meeting.organizer_id:
+            from app.modules.subscription.service import increment_tasks  # noqa: PLC0415
+            await increment_tasks(db, meeting.organizer_id, len(all_tasks))
 
         # ── Persist insights (decisions + risks; follow-ups are tasks now) ──
         await _persist_insights(db, mid, result)

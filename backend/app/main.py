@@ -105,6 +105,9 @@ def create_app() -> FastAPI:
     from app.modules.calendar.router import router as calendar_router  # noqa: PLC0415
     app.include_router(calendar_router)
 
+    from app.modules.subscription.router import router as subscription_router  # noqa: PLC0415
+    app.include_router(subscription_router)
+
     # Modules to add in later phases:
     #   Phase 7: email dispatch
     #   Phase 12: summaries

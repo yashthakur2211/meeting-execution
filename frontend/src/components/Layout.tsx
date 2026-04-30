@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Zap, LayoutDashboard, Calendar, CalendarDays, Settings, LogOut,
+  Zap, LayoutDashboard, Calendar, CalendarDays, CreditCard, LogOut,
   ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { queryClient } from '@/lib/queryClient'
 import { meetingsApi } from '@/lib/api'
+import { UsageMeter } from './UsageMeter'
+import { QuotaWarningBanner } from './QuotaWarningBanner'
 
 // ── Light-mode sidebar tokens ────────────────────────────────────────────────
 const SB = {
@@ -198,11 +200,14 @@ export function Layout() {
           gap: 2,
         }}>
           {collapsed && <div style={{ height: 8 }} />}
-          <SidebarNavItem to="/dashboard" label="Dashboard" icon={LayoutDashboard} collapsed={collapsed} />
-          <SidebarNavItem to="/meetings"  label="Meetings"  icon={Calendar}         collapsed={collapsed} />
-          <SidebarNavItem to="/calendar" label="Calendar"  icon={CalendarDays}     collapsed={collapsed} />
-          <SidebarNavItem to="/settings"  label="Settings"  icon={Settings}         collapsed={collapsed} disabled />
+          <SidebarNavItem to="/dashboard"       label="Dashboard" icon={LayoutDashboard} collapsed={collapsed} />
+          <SidebarNavItem to="/meetings"        label="Meetings"  icon={Calendar}       collapsed={collapsed} />
+          <SidebarNavItem to="/calendar"        label="Calendar"  icon={CalendarDays}   collapsed={collapsed} />
+          <SidebarNavItem to="/settings/billing" label="Billing"  icon={CreditCard}     collapsed={collapsed} />
         </nav>
+
+        {/* Usage meter — hidden when collapsed */}
+        {!collapsed && <UsageMeter />}
 
         {/* This Week strip — hidden when collapsed */}
         {!collapsed && (
@@ -318,8 +323,11 @@ export function Layout() {
       </aside>
 
       {/* ── Main content ───────────────────────────────────────────── */}
-      <main style={{ flex: 1, overflowY: 'auto', background: '#f0f9ff' }}>
-        <Outlet />
+      <main style={{ flex: 1, overflowY: 'auto', background: '#f0f9ff', display: 'flex', flexDirection: 'column' }}>
+        <QuotaWarningBanner />
+        <div style={{ flex: 1 }}>
+          <Outlet />
+        </div>
       </main>
     </div>
   )

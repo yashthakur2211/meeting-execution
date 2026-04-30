@@ -164,8 +164,9 @@ async def apply_task_token_update(
 
     # Fire-and-forget notification when proof is submitted for review
     if body.status == "done_pending_review":
-        from app.jobs.email_tasks import notify_proof_submitted  # noqa: PLC0415
-        notify_proof_submitted.delay(str(task.task_id))
+        import asyncio as _asyncio  # noqa: PLC0415
+        from app.jobs.email_tasks import _do_notify_proof_submitted  # noqa: PLC0415
+        _asyncio.ensure_future(_do_notify_proof_submitted(str(task.task_id)))
 
     return TaskResponse.from_orm_with_label(task)
 

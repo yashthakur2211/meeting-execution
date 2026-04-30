@@ -200,6 +200,82 @@ export interface SyncResultResponse {
   completed_detected: number
 }
 
+// ── Subscription ───────────────────────────────────────────────────────────────
+
+export interface Plan {
+  id: string
+  display_name: string
+  price_monthly: number
+  price_annual: number
+  meetings_per_month: number
+  max_audio_minutes: number
+  max_tasks_per_meeting: number
+  max_attendees: number
+  max_file_size_mb: number
+  storage_days: number
+  feature_email_followups: boolean
+  feature_ai_summary: boolean
+  feature_key_decisions: boolean
+  feature_next_steps: boolean
+  feature_custom_templates: boolean
+  feature_api_access: boolean
+  feature_export_pdf: boolean
+  feature_export_docx: boolean
+  feature_slack_integration: boolean
+  feature_admin_dashboard: boolean
+  feature_shared_workspace: boolean
+  feature_sso: boolean
+  feature_rbac: boolean
+  feature_audit_logs: boolean
+  ai_model: string
+  ai_priority_queue: boolean
+  rate_limit_per_minute: number
+  rate_limit_per_hour: number
+  rate_limit_per_day: number
+  api_calls_per_month: number
+  concurrent_uploads: number
+  processing_timeout_mins: number
+  support_level: string
+  is_team_plan: boolean
+  min_seats: number
+}
+
+export interface Subscription {
+  id: string
+  user_id: string
+  plan_id: string
+  status: string
+  billing_cycle: string
+  seats: number
+  current_period_start: string
+  current_period_end: string
+  trial_ends_at: string | null
+  cancelled_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface UsageSummary {
+  meetings_used: number
+  meetings_limit: number
+  audio_minutes_used: number
+  audio_minutes_limit: number
+  tasks_created: number
+  tasks_limit: number
+  emails_sent: number
+  api_calls_used: number
+  api_calls_limit: number
+  storage_mb_used: number
+  period_start: string
+  period_end: string
+}
+
+export interface CurrentSubscription {
+  subscription: Subscription
+  plan: Plan
+  usage: UsageSummary
+}
+
 // ── UI helpers ─────────────────────────────────────────────────────────────────
 
 export type BadgeVariant =

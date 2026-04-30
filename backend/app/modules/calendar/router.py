@@ -115,12 +115,20 @@ async def google_callback(
         )
         await db.commit()
 
-        # Kick off initial background sync
+        # Kick off initial background sync (best-effort, don't fail the OAuth flow)
         try:
-            from app.jobs.calendar_sync_tasks import sync_user_calendars  # noqa: PLC0415
-            sync_user_calendars.delay(str(user_id))
+            import asyncio as _asyncio  # noqa: PLC0415
+            from app.modules.calendar.service import sync_all_for_user  # noqa: PLC0415
+            from app.core.database import AsyncSessionLocal as _ASL  # noqa: PLC0415
+
+            async def _bg_sync() -> None:
+                async with _ASL() as _db:
+                    await sync_all_for_user(_db, user_id)
+                    await _db.commit()
+
+            _asyncio.ensure_future(_bg_sync())
         except Exception:  # noqa: BLE001
-            pass  # Sync is best-effort; don't fail the OAuth flow
+            pass
 
         return RedirectResponse(
             url=f"{settings.FRONTEND_URL}/calendar?connected=google",
@@ -187,9 +195,18 @@ async def microsoft_callback(
         )
         await db.commit()
 
+        # Kick off initial background sync (best-effort, don't fail the OAuth flow)
         try:
-            from app.jobs.calendar_sync_tasks import sync_user_calendars  # noqa: PLC0415
-            sync_user_calendars.delay(str(user_id))
+            import asyncio as _asyncio  # noqa: PLC0415
+            from app.modules.calendar.service import sync_all_for_user  # noqa: PLC0415
+            from app.core.database import AsyncSessionLocal as _ASL  # noqa: PLC0415
+
+            async def _bg_sync_ms() -> None:
+                async with _ASL() as _db:
+                    await sync_all_for_user(_db, user_id)
+                    await _db.commit()
+
+            _asyncio.ensure_future(_bg_sync_ms())
         except Exception:  # noqa: BLE001
             pass
 

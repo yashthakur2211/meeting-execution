@@ -26,8 +26,18 @@ def _headers() -> dict:
     return {}
 
 
+def is_local_dev() -> bool:
+    """True when Azure Functions URL points to localhost — pipeline is not running."""
+    url = _base_url().lower()
+    return "localhost" in url or "127.0.0.1" in url
+
+
 async def start_processing_pipeline(meeting_id: str) -> None:
     """Trigger the full pipeline: transcribe → extract → summarize → finalize."""
+    if is_local_dev():
+        log.warning("pipeline.skipped_local_dev", meeting_id=meeting_id,
+                    reason="AZURE_FUNCTIONS_BASE_URL points to localhost — deploy Azure Functions to enable processing")
+        return
     url = f"{_base_url()}/api/start/full/{meeting_id}"
     log.info("pipeline.trigger", meeting_id=meeting_id, url=url)
     async with httpx.AsyncClient(timeout=30) as client:
@@ -43,6 +53,10 @@ async def start_extraction_pipeline(meeting_id: str) -> None:
     Used when the organiser uploads a pre-made transcript file — transcription
     is already done, segments are in the DB.
     """
+    if is_local_dev():
+        log.warning("pipeline.skipped_local_dev", meeting_id=meeting_id,
+                    reason="AZURE_FUNCTIONS_BASE_URL points to localhost — deploy Azure Functions to enable processing")
+        return
     url = f"{_base_url()}/api/start/extraction/{meeting_id}"
     log.info("pipeline.extraction_trigger", meeting_id=meeting_id, url=url)
     async with httpx.AsyncClient(timeout=30) as client:
@@ -54,6 +68,9 @@ async def start_extraction_pipeline(meeting_id: str) -> None:
 
 async def terminate_pipeline(meeting_id: str) -> None:
     """Terminate a running pipeline orchestration (used by the cancel endpoint)."""
+    if is_local_dev():
+        log.warning("pipeline.terminate_skipped_local_dev", meeting_id=meeting_id)
+        return
     url = f"{_base_url()}/api/terminate/{meeting_id}"
     log.info("pipeline.terminate", meeting_id=meeting_id)
     async with httpx.AsyncClient(timeout=10) as client:

@@ -6,6 +6,8 @@ import { meetingsApi } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useUpgradeModal } from '@/context/SubscriptionContext'
+import { UpgradeBanner } from '@/components/ui/upgrade-banner'
 
 interface CreateFormData {
   title: string
@@ -20,6 +22,7 @@ type UploadMode = 'audio' | 'transcript'
 
 export function NewMeetingPage() {
   const navigate = useNavigate()
+  const { open: openUpgrade } = useUpgradeModal()
   const audioRef = useRef<HTMLInputElement>(null)
   const transcriptRef = useRef<HTMLInputElement>(null)
   const icsRef = useRef<HTMLInputElement>(null)
@@ -132,9 +135,13 @@ export function NewMeetingPage() {
   }
 
   const activeFile = uploadMode === 'audio' ? audioFile : transcriptFile
-  const apiError =
-    (createMutation.error as { response?: { data?: { detail?: string } } })?.response?.data
-      ?.detail ?? uploadError
+
+  type ApiErr = { response?: { status?: number; data?: { detail?: string } } }
+  const createErr  = createMutation.error as ApiErr | null
+  const uploadErr  = uploadMutation.error as ApiErr | null
+  const isQuotaErr = createErr?.response?.status === 429 || uploadErr?.response?.status === 429
+  const apiDetail  = createErr?.response?.data?.detail ?? uploadErr?.response?.data?.detail ?? uploadError
+  const apiError   = apiDetail
 
   return (
     <div className="min-h-full p-8">
@@ -345,9 +352,18 @@ export function NewMeetingPage() {
 
           {/* Error */}
           {apiError && (
-            <div className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">
-              {apiError}
-            </div>
+            isQuotaErr ? (
+              <UpgradeBanner
+                variant="red"
+                description={apiError}
+                buttonText="Upgrade plan"
+                onClick={() => openUpgrade('meetings')}
+              />
+            ) : (
+              <div className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                {apiError}
+              </div>
+            )
           )}
 
           {/* Upload progress */}

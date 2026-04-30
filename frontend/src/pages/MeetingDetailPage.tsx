@@ -1,9 +1,9 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ArrowLeft, Info, CheckCircle2, AlertTriangle, Mail,
+  ArrowLeft, Info, Mail,
   Sparkles, AlertCircle, Pencil, X, FileText,
 } from 'lucide-react'
 import { meetingsApi, tasksApi } from '@/lib/api'
@@ -15,6 +15,8 @@ import { SpeakerMappingModal } from '@/components/SpeakerMappingModal'
 import { TaskEditModal } from '@/components/TaskEditModal'
 import { AttendeesPanel } from '@/components/AttendeesPanel'
 import { DispatchModal, type DispatchOptions } from '@/components/DispatchModal'
+import { AutoNotificationToast } from '@/components/ui/notification-toast'
+import { useNotifications } from '@/hooks/useNotifications'
 import { clsx } from 'clsx'
 import type { Attendee, Meeting, MeetingInsights, Task, TaskStatus } from '@/types'
 
@@ -172,13 +174,147 @@ function ConfidenceBar({ value }: { value: number | null }) {
   )
 }
 
-function StatRow({
-  label, value, color = 'text-gray-900',
-}: { label: string; value: number; color?: string }) {
+
+// ── Stats card ────────────────────────────────────────────────────────────────
+
+const CIRC = 2 * Math.PI * 34
+
+function StatsCard({ tasks, meeting }: { tasks: Task[]; meeting: Meeting }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setMounted(true), 300); return () => clearTimeout(t) }, [])
+
+  const doneCount    = tasks.filter((t) => t.status === 'done').length
+  const pendingCount = tasks.filter((t) => t.status === 'pending_approval').length
+  const blockedCount = tasks.filter((t) => t.status === 'blocked' || t.is_overdue).length
+  const completionPct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0
+  const offset = CIRC - (CIRC * (mounted ? completionPct : 0) / 100)
+
+  const confBands = [
+    { label: 'High ≥70%',   min: 0.7, max: 1.01, color: '#10B981' },
+    { label: 'Medium 40%+', min: 0.4, max: 0.7,  color: '#F59E0B' },
+    { label: 'Low <40%',    min: 0,   max: 0.4,  color: '#EF4444' },
+  ]
+
   return (
-    <div className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-      <span className="text-sm text-gray-500">{label}</span>
-      <span className={clsx('text-sm font-bold', color)}>{value}</span>
+    <div style={{
+      background: 'white', borderRadius: 16,
+      border: '1px solid #E2E8F0',
+      boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden',
+    }}>
+      {/* Header */}
+      <div style={{
+        padding: '20px 24px 16px', display: 'flex',
+        alignItems: 'center', justifyContent: 'space-between',
+        borderBottom: '1px solid #F1F5F9',
+      }}>
+        <span style={{ fontWeight: 700, fontSize: 15, color: '#1E293B' }}>Meeting Stats</span>
+        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>
+          {meeting.title} · Today
+        </span>
+      </div>
+
+      <div style={{ padding: '20px 24px' }}>
+        {/* Ring chart */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 20,
+          marginBottom: 20, padding: 16, background: '#F1F5F9', borderRadius: 12,
+        }}>
+          <div style={{ position: 'relative', width: 80, height: 80, flexShrink: 0 }}>
+            <svg style={{ transform: 'rotate(-90deg)' }} width="80" height="80" viewBox="0 0 80 80">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#2563EB" />
+                  <stop offset="100%" stopColor="#10B981" />
+                </linearGradient>
+              </defs>
+              <circle cx="40" cy="40" r="34" fill="none" stroke="#DBEAFE" strokeWidth="8" />
+              <circle
+                cx="40" cy="40" r="34" fill="none"
+                stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
+                strokeDasharray={CIRC}
+                strokeDashoffset={offset}
+                style={{ transition: 'stroke-dashoffset 1.5s cubic-bezier(0.4,0,0.2,1)' }}
+              />
+            </svg>
+            <div style={{
+              position: 'absolute', inset: 0,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <span style={{ fontWeight: 700, fontSize: 18, lineHeight: 1, color: '#1E293B' }}>{completionPct}%</span>
+              <span style={{ fontSize: 9, color: '#64748B', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.04em' }}>done</span>
+            </div>
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 600, fontSize: 13, color: '#1E293B', marginBottom: 8 }}>Task Progress</div>
+            {[
+              { label: 'Total tasks', val: tasks.length, color: '#1E293B' },
+              { label: 'Completed',   val: doneCount,    color: '#10B981' },
+              { label: 'Remaining',   val: tasks.length - doneCount, color: '#64748B' },
+            ].map(({ label, val, color }) => (
+              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#64748B', marginBottom: 4 }}>
+                <span>{label}</span>
+                <strong style={{ color, fontWeight: 600 }}>{val}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Metric tiles */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 20 }}>
+          {[
+            { label: 'Total tasks',    val: tasks.length, color: '#2563EB',  bar: '#2563EB' },
+            { label: 'Done',           val: doneCount,    color: '#10B981',  bar: '#10B981' },
+            { label: 'Pending review', val: pendingCount, color: '#F59E0B',  bar: '#F59E0B' },
+            { label: 'Blocked/Overdue',val: blockedCount, color: '#EF4444',  bar: '#EF4444' },
+          ].map(({ label, val, color, bar }) => (
+            <div key={label} style={{
+              background: '#F1F5F9', borderRadius: 12, padding: '12px 14px',
+              position: 'relative', overflow: 'hidden',
+            }}>
+              <div style={{
+                position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+                background: bar, borderRadius: '12px 12px 0 0',
+              }} />
+              <div style={{ fontWeight: 700, fontSize: 28, lineHeight: 1, color }}>{val}</div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 4, fontWeight: 500 }}>{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Confidence distribution */}
+        {tasks.length > 0 && (
+          <div>
+            <div style={{
+              fontSize: 11, fontWeight: 600, textTransform: 'uppercase',
+              letterSpacing: '0.08em', color: '#94A3B8', marginBottom: 12,
+            }}>
+              Confidence Distribution
+            </div>
+            {confBands.map(({ label, min, max, color }, i) => {
+              const count = tasks.filter((t) => t.confidence != null && t.confidence >= min && t.confidence < max).length
+              const pct   = tasks.length ? (count / tasks.length) * 100 : 0
+              return (
+                <div key={label} style={{ marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, marginBottom: 5 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500, color: '#1E293B' }}>
+                      <div style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
+                      {label}
+                    </div>
+                    <strong style={{ color, fontSize: 13, fontWeight: 700 }}>{count}</strong>
+                  </div>
+                  <div style={{ height: 6, background: '#E2E8F0', borderRadius: 99, overflow: 'hidden' }}>
+                    <div style={{
+                      height: '100%', background: color, borderRadius: 99,
+                      width: mounted ? `${pct}%` : '0%',
+                      transition: `width 1.5s cubic-bezier(0.4,0,0.2,1) ${i * 0.15}s`,
+                    }} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -249,6 +385,8 @@ export function MeetingDetailPage() {
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
   const tabsRef = useRef<HTMLDivElement>(null)
+  const { notifications, push, dismiss } = useNotifications()
+  const reviewAlertFiredRef = useRef(false)
 
   const { data: meeting, isLoading } = useQuery<Meeting>({
     queryKey: ['meeting', id],
@@ -299,8 +437,21 @@ export function MeetingDetailPage() {
       setShowDispatchModal(false)
       queryClient.invalidateQueries({ queryKey: ['meeting', id] })
       queryClient.invalidateQueries({ queryKey: ['tasks', id] })
+      push('email', 'Emails sent successfully', 'Check your inbox — emails have been dispatched to all assignees.')
     },
   })
+
+  const showReviewAlertCalc = liveStatus === 'needs_review' || liveStatus === 'needs_confirmation'
+  useEffect(() => {
+    if (showReviewAlertCalc && tasks.length > 0 && !reviewAlertFiredRef.current) {
+      reviewAlertFiredRef.current = true
+      push(
+        'success',
+        `AI extracted ${tasks.length} action item${tasks.length !== 1 ? 's' : ''}`,
+        'Review and approve tasks below, then send emails to assignees.',
+      )
+    }
+  }, [showReviewAlertCalc, tasks.length, push])
 
   if (isLoading || !meeting) {
     return (
@@ -312,7 +463,7 @@ export function MeetingDetailPage() {
 
   const pendingCount    = tasks.filter((t) => t.status === 'pending_approval').length
   const showSpeakerAlert = liveStatus === 'needs_speaker_mapping'
-  const showReviewAlert  = liveStatus === 'needs_review' || liveStatus === 'needs_confirmation'
+  const showReviewAlert  = showReviewAlertCalc
   const showSendEmails   = ['needs_review', 'active', 'completed', 'needs_confirmation'].includes(liveStatus)
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
@@ -387,47 +538,6 @@ export function MeetingDetailPage() {
         </div>
       </div>
 
-      {/* ── Alert banners ────────────────────────────────────────────────────── */}
-      <AnimatePresence>
-        {showSpeakerAlert && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="mb-6 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4"
-          >
-            <AlertTriangle size={16} className="shrink-0 text-amber-500" />
-            <p className="flex-1 text-sm text-amber-800">
-              Speaker identities couldn't be resolved automatically. Map each speaker so tasks can be assigned correctly.
-            </p>
-            <button
-              onClick={() => setShowSpeakerModal(true)}
-              className="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600 transition-colors"
-            >
-              Map Speakers
-            </button>
-          </motion.div>
-        )}
-
-        {showReviewAlert && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="mb-6 flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4"
-          >
-            <CheckCircle2 size={16} className="shrink-0 text-violet-500" />
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-violet-900">
-                AI extracted {tasks.length} action item{tasks.length !== 1 ? 's' : ''}.
-              </p>
-              <p className="text-xs text-violet-600 mt-0.5">
-                Review and approve tasks below, then send emails to assignees.
-              </p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* ── Tab Navigation ───────────────────────────────────────────────────── */}
       <div ref={tabsRef} className="relative mb-6 flex border-b border-gray-100">
@@ -475,44 +585,17 @@ export function MeetingDetailPage() {
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {/* Pipeline stepper */}
-                <MeetingStatusStepper status={liveStatus} progressPercentage={progressPercentage} />
+                <MeetingStatusStepper
+                  status={liveStatus}
+                  progressPercentage={progressPercentage}
+                  attendees={attendees}
+                  onReviewTasks={() => setTab('tasks')}
+                  onSendEmails={() => setShowDispatchModal(true)}
+                  onMapSpeakers={() => setShowSpeakerModal(true)}
+                />
 
                 {/* Stats card */}
-                <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-card">
-                  <h3 className="mb-4 text-sm font-bold text-gray-900">Meeting Stats</h3>
-
-                  <StatRow label="Total tasks"      value={tasks.length}                                       color="text-gray-900" />
-                  <StatRow label="Pending approval" value={pendingCount}                                       color={pendingCount > 0 ? 'text-amber-600' : 'text-gray-900'} />
-                  <StatRow label="Done"             value={tasks.filter((t) => t.status === 'done').length}    color="text-emerald-600" />
-                  <StatRow label="Blocked"          value={tasks.filter((t) => t.status === 'blocked').length} color={tasks.filter((t) => t.status === 'blocked').length > 0 ? 'text-red-500' : 'text-gray-900'} />
-                  <StatRow label="Overdue"          value={tasks.filter((t) => t.is_overdue).length}           color={tasks.filter((t) => t.is_overdue).length > 0 ? 'text-red-500' : 'text-gray-900'} />
-
-                  {/* Mini confidence distribution */}
-                  {tasks.length > 0 && (
-                    <div className="mt-5 pt-4 border-t border-gray-50">
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-gray-400">Confidence Distribution</p>
-                      {[
-                        { label: 'High ≥70%',   min: 0.7, max: 1.01, color: 'bg-emerald-500' },
-                        { label: 'Medium 40%+', min: 0.4, max: 0.7,  color: 'bg-amber-500' },
-                        { label: 'Low <40%',    min: 0,   max: 0.4,  color: 'bg-red-400' },
-                      ].map(({ label, min, max, color }) => {
-                        const count = tasks.filter(
-                          (t) => t.confidence != null && t.confidence >= min && t.confidence < max
-                        ).length
-                        const pct = tasks.length ? (count / tasks.length) * 100 : 0
-                        return (
-                          <div key={label} className="flex items-center gap-3 py-1">
-                            <span className="w-28 shrink-0 text-xs text-gray-500">{label}</span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
-                              <div className={clsx('h-full rounded-full transition-all duration-700', color)} style={{ width: `${pct}%` }} />
-                            </div>
-                            <span className="w-5 text-right text-xs tabular-nums text-gray-500">{count}</span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
+                <StatsCard tasks={tasks} meeting={meeting} />
               </div>
 
               {/* Attendees */}
@@ -788,6 +871,8 @@ export function MeetingDetailPage() {
         onDispatch={(options) => dispatchMutation.mutate(options)}
         isPending={dispatchMutation.isPending}
       />
+
+      <AutoNotificationToast notifications={notifications} onDismiss={dismiss} />
     </div>
   )
 }
