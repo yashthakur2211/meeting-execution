@@ -19,7 +19,9 @@ class Meeting(Base):
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     title: Mapped[str] = mapped_column(String(500), nullable=False)
-    organizer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    organizer_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
     meeting_type: Mapped[str] = mapped_column(
         String(50), nullable=False, server_default=MeetingType.UPLOADED.value
     )
@@ -36,7 +38,8 @@ class Meeting(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
         server_default=text("now()"),
         onupdate=datetime.utcnow,
     )

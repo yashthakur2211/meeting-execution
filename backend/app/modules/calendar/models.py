@@ -11,7 +11,15 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -58,7 +66,9 @@ class ConnectedAccount(Base):
 
     # Prevent duplicate connections for the same user+provider+email
     __table_args__ = (
-        UniqueConstraint("user_id", "provider", "provider_email", name="uq_connected_accounts"),
+        UniqueConstraint(
+            "user_id", "provider", "provider_email", name="uq_connected_accounts"
+        ),
     )
 
     events: Mapped[list["CalendarEvent"]] = relationship(
@@ -130,10 +140,14 @@ class CalendarEvent(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint("account_id", "external_event_id", name="uq_calendar_events_external"),
+        UniqueConstraint(
+            "account_id", "external_event_id", name="uq_calendar_events_external"
+        ),
     )
 
-    account: Mapped["ConnectedAccount"] = relationship("ConnectedAccount", back_populates="events")
+    account: Mapped["ConnectedAccount"] = relationship(
+        "ConnectedAccount", back_populates="events"
+    )
     participants: Mapped[list["CalendarParticipant"]] = relationship(
         "CalendarParticipant",
         back_populates="event",
@@ -170,7 +184,9 @@ class CalendarParticipant(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
 
-    event: Mapped["CalendarEvent"] = relationship("CalendarEvent", back_populates="participants")
+    event: Mapped["CalendarEvent"] = relationship(
+        "CalendarEvent", back_populates="participants"
+    )
 
     def __repr__(self) -> str:
         return f"<CalendarParticipant {self.email} event={self.event_id}>"

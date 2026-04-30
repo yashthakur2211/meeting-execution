@@ -96,9 +96,7 @@ class AzureOpenAIClient:
         )
 
         if len(chunks) == 1:
-            return await self._extract_single(
-                build_user_prompt(transcript, attendees)
-            )
+            return await self._extract_single(build_user_prompt(transcript, attendees))
 
         # Multi-chunk: collect partial results then merge
         all_task_dicts: list[dict] = []
@@ -112,7 +110,10 @@ class AzureOpenAIClient:
             partial = await self._extract_single(user_prompt)
             all_task_dicts.extend(self._tasks_to_dicts(partial.tasks))
             all_decision_lists.append(
-                [{"decision": d.decision, "context": d.context} for d in partial.decisions]
+                [
+                    {"decision": d.decision, "context": d.context}
+                    for d in partial.decisions
+                ]
             )
             all_follow_ups.extend(
                 {
@@ -127,8 +128,7 @@ class AzureOpenAIClient:
                 for f in partial.follow_ups
             )
             all_risks.extend(
-                {"issue": r.issue, "impact": r.impact}
-                for r in partial.risks_or_gaps
+                {"issue": r.issue, "impact": r.impact} for r in partial.risks_or_gaps
             )
             if partial.summary:
                 summaries.append(partial.summary)
@@ -239,10 +239,12 @@ class AzureOpenAIClient:
         decisions: list[ExtractedDecision] = []
         for raw_dec in data.get("decisions", []):
             if isinstance(raw_dec, dict):
-                decisions.append(ExtractedDecision(
-                    decision=str(raw_dec.get("decision", "")).strip(),
-                    context=str(raw_dec.get("context", "")).strip(),
-                ))
+                decisions.append(
+                    ExtractedDecision(
+                        decision=str(raw_dec.get("decision", "")).strip(),
+                        context=str(raw_dec.get("context", "")).strip(),
+                    )
+                )
             elif isinstance(raw_dec, str) and raw_dec.strip():
                 # Backwards compat: plain string decisions
                 decisions.append(ExtractedDecision(decision=raw_dec.strip()))
@@ -254,24 +256,32 @@ class AzureOpenAIClient:
                 trigger_type = str(raw_fu.get("trigger_type", "date") or "date").lower()
                 if trigger_type not in ("date", "event"):
                     trigger_type = "date"
-                follow_ups.append(ExtractedFollowUp(
-                    item=str(raw_fu.get("item", "")).strip(),
-                    owner=str(raw_fu.get("owner", "")).strip(),
-                    assignee_email=raw_fu.get("assignee_email") or None,
-                    due=str(raw_fu.get("due", "") or "").strip(),
-                    trigger_type=trigger_type,
-                    trigger_condition=str(raw_fu.get("trigger_condition", "") or "").strip(),
-                    expected_outcome=str(raw_fu.get("expected_outcome", "") or "").strip(),
-                ))
+                follow_ups.append(
+                    ExtractedFollowUp(
+                        item=str(raw_fu.get("item", "")).strip(),
+                        owner=str(raw_fu.get("owner", "")).strip(),
+                        assignee_email=raw_fu.get("assignee_email") or None,
+                        due=str(raw_fu.get("due", "") or "").strip(),
+                        trigger_type=trigger_type,
+                        trigger_condition=str(
+                            raw_fu.get("trigger_condition", "") or ""
+                        ).strip(),
+                        expected_outcome=str(
+                            raw_fu.get("expected_outcome", "") or ""
+                        ).strip(),
+                    )
+                )
 
         # Risks / gaps
         risks: list[ExtractedRisk] = []
         for raw_risk in data.get("risks_or_gaps", []):
             if isinstance(raw_risk, dict) and raw_risk.get("issue"):
-                risks.append(ExtractedRisk(
-                    issue=str(raw_risk.get("issue", "")).strip(),
-                    impact=str(raw_risk.get("impact", "")).strip(),
-                ))
+                risks.append(
+                    ExtractedRisk(
+                        issue=str(raw_risk.get("issue", "")).strip(),
+                        impact=str(raw_risk.get("impact", "")).strip(),
+                    )
+                )
 
         summary = str(data.get("summary", "")).strip()
 
@@ -296,7 +306,10 @@ class AzureOpenAIClient:
 
         owner_reason = str(raw.get("owner_reason", "ambiguous"))
         valid_reasons = {
-            "explicit_mention", "linguistic_cue", "context_inference", "ambiguous"
+            "explicit_mention",
+            "linguistic_cue",
+            "context_inference",
+            "ambiguous",
         }
         if owner_reason not in valid_reasons:
             owner_reason = "ambiguous"
@@ -306,14 +319,10 @@ class AzureOpenAIClient:
             priority = "Medium"
 
         # The new prompt uses "task" as the description key; fall back to "description"
-        description = str(
-            raw.get("task") or raw.get("description", "")
-        ).strip()
+        description = str(raw.get("task") or raw.get("description", "")).strip()
 
         # The new prompt uses "owner" as the name key; fall back to "assignee_name"
-        assignee_name = (
-            raw.get("owner") or raw.get("assignee_name") or None
-        )
+        assignee_name = raw.get("owner") or raw.get("assignee_name") or None
         if assignee_name == "Unassigned":
             assignee_name = None
 

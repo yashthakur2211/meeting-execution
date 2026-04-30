@@ -52,7 +52,9 @@ class MeetingFollowUp(Base):
     item: Mapped[str] = mapped_column(Text, nullable=False)
     owner: Mapped[str | None] = mapped_column(Text)
     due_date: Mapped[date | None] = mapped_column(Date)
-    due_label: Mapped[str | None] = mapped_column(Text)   # raw text when not a parseable date
+    due_label: Mapped[str | None] = mapped_column(
+        Text
+    )  # raw text when not a parseable date
     created_at: Mapped[datetime] = mapped_column(server_default="now()")
 
     def __repr__(self) -> str:

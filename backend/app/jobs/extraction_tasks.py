@@ -22,14 +22,18 @@ log = get_logger(__name__)
 async def _do_extract(meeting_id: str) -> str:
     """Core async extraction logic."""
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.azure_openai.client import azure_openai_client  # noqa: PLC0415
+    from app.integrations.azure_openai.client import (
+        azure_openai_client,
+    )  # noqa: PLC0415
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.service import (  # noqa: PLC0415
-            create_tasks_from_extraction,
-            create_follow_up_tasks_from_extraction,
-        )
-    from app.modules.transcripts.service import get_formatted_transcript  # noqa: PLC0415
+        create_tasks_from_extraction,
+        create_follow_up_tasks_from_extraction,
+    )
+    from app.modules.transcripts.service import (
+        get_formatted_transcript,
+    )  # noqa: PLC0415
 
     mid = uuid.UUID(meeting_id)
 
@@ -41,7 +45,9 @@ async def _do_extract(meeting_id: str) -> str:
         meeting = meeting_result.scalar_one()
 
         if meeting.status == MeetingStatus.CANCELLED.value:
-            log.info("pipeline.extract_skipped", meeting_id=meeting_id, reason="cancelled")
+            log.info(
+                "pipeline.extract_skipped", meeting_id=meeting_id, reason="cancelled"
+            )
             return meeting_id
 
         # ── Load attendees for email resolution ────────────────────────────
@@ -50,13 +56,12 @@ async def _do_extract(meeting_id: str) -> str:
         )
         attendees = att_result.scalars().all()
         attendee_list = [
-            {"name": a.name or "", "email": a.email}
-            for a in attendees
-            if a.email
+            {"name": a.name or "", "email": a.email} for a in attendees if a.email
         ]
 
         # ── Get formatted transcript (uses resolved speaker names if available)
         from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
+
         mapping_result = await db.execute(
             select(SpeakerMapping).where(SpeakerMapping.meeting_id == mid)
         )
@@ -66,7 +71,9 @@ async def _do_extract(meeting_id: str) -> str:
             if m.mapped_email
         } or None
 
-        transcript = await get_formatted_transcript(db, mid, speaker_name_map=speaker_name_map)
+        transcript = await get_formatted_transcript(
+            db, mid, speaker_name_map=speaker_name_map
+        )
         if not transcript.strip():
             raise ValueError(f"Empty transcript for meeting {meeting_id}")
 
@@ -105,9 +112,9 @@ async def _do_extract(meeting_id: str) -> str:
 
         # ── Update meeting confidence score ────────────────────────────────
         if all_tasks:
-            avg_confidence = sum(
-                float(t.confidence or 0) for t in all_tasks
-            ) / len(all_tasks)
+            avg_confidence = sum(float(t.confidence or 0) for t in all_tasks) / len(
+                all_tasks
+            )
             meeting.meeting_confidence_score = round(avg_confidence, 3)
 
         await db.commit()
@@ -124,23 +131,30 @@ async def _persist_insights(db, meeting_id: uuid.UUID, result) -> None:
     Follow-ups are now created as real Task records (task_type='follow_up')
     by create_follow_up_tasks_from_extraction — they are NOT stored here.
     """
-    from app.modules.insights.models import MeetingDecision, MeetingRisk  # noqa: PLC0415
+    from app.modules.insights.models import (
+        MeetingDecision,
+        MeetingRisk,
+    )  # noqa: PLC0415
 
     for dec in result.decisions:
         if dec.decision.strip():
-            db.add(MeetingDecision(
-                meeting_id=meeting_id,
-                decision=dec.decision,
-                context=dec.context or None,
-            ))
+            db.add(
+                MeetingDecision(
+                    meeting_id=meeting_id,
+                    decision=dec.decision,
+                    context=dec.context or None,
+                )
+            )
 
     for risk in result.risks_or_gaps:
         if risk.issue.strip():
-            db.add(MeetingRisk(
-                meeting_id=meeting_id,
-                issue=risk.issue,
-                impact=risk.impact or None,
-            ))
+            db.add(
+                MeetingRisk(
+                    meeting_id=meeting_id,
+                    issue=risk.issue,
+                    impact=risk.impact or None,
+                )
+            )
 
     log.info(
         "insights.persisted",
@@ -158,13 +172,13 @@ async def _do_finalize(meeting_id: str) -> str:
     mid = uuid.UUID(meeting_id)
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(Meeting).where(Meeting.meeting_id == mid)
-        )
+        result = await db.execute(select(Meeting).where(Meeting.meeting_id == mid))
         meeting = result.scalar_one()
 
         if meeting.status == MeetingStatus.CANCELLED.value:
-            log.info("pipeline.finalize_skipped", meeting_id=meeting_id, reason="cancelled")
+            log.info(
+                "pipeline.finalize_skipped", meeting_id=meeting_id, reason="cancelled"
+            )
             return meeting_id
 
         meeting.status = MeetingStatus.NEEDS_REVIEW.value
@@ -172,5 +186,3 @@ async def _do_finalize(meeting_id: str) -> str:
 
     log.info("pipeline.finalized", meeting_id=meeting_id)
     return meeting_id
-
-

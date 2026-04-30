@@ -45,8 +45,8 @@ class GoogleCalendarClient:
             "redirect_uri": self.redirect_uri,
             "response_type": "code",
             "scope": " ".join(SCOPES),
-            "access_type": "offline",   # get refresh_token
-            "prompt": "consent",        # force re-consent so refresh_token is always issued
+            "access_type": "offline",  # get refresh_token
+            "prompt": "consent",  # force re-consent so refresh_token is always issued
             "state": state,
         }
         return f"{_AUTH_URL}?{urllib.parse.urlencode(params)}"
@@ -54,25 +54,31 @@ class GoogleCalendarClient:
     async def exchange_code(self, code: str) -> dict[str, Any]:
         """Exchange the authorization code for access + refresh tokens."""
         async with httpx.AsyncClient(timeout=30.0) as http:
-            resp = await http.post(_TOKEN_URL, data={
-                "code": code,
-                "client_id": self.client_id,
-                "client_secret": self.client_secret,
-                "redirect_uri": self.redirect_uri,
-                "grant_type": "authorization_code",
-            })
+            resp = await http.post(
+                _TOKEN_URL,
+                data={
+                    "code": code,
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "redirect_uri": self.redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
         resp.raise_for_status()
         return resp.json()
 
     async def refresh_access_token(self, refresh_token: str) -> dict[str, Any]:
         """Use a refresh token to obtain a new access token."""
         async with httpx.AsyncClient(timeout=30.0) as http:
-            resp = await http.post(_TOKEN_URL, data={
-                "refresh_token": refresh_token,
-                "client_id": self.client_id,
-                "client_secret": self.client_secret,
-                "grant_type": "refresh_token",
-            })
+            resp = await http.post(
+                _TOKEN_URL,
+                data={
+                    "refresh_token": refresh_token,
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "grant_type": "refresh_token",
+                },
+            )
         resp.raise_for_status()
         return resp.json()
 

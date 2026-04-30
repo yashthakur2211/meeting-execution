@@ -21,7 +21,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=()"
+        )
         # HSTS: enforce HTTPS for 1 year; only set over HTTPS to avoid breaking local dev
         if request.url.scheme == "https":
             response.headers["Strict-Transport-Security"] = (
@@ -39,7 +41,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         return response
 
+
 # ── Application factory ────────────────────────────────────────────────────────
+
 
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application."""
@@ -91,18 +95,25 @@ def create_app() -> FastAPI:
     app.include_router(users_router)
 
     from app.modules.meetings.router import router as meetings_router  # noqa: PLC0415
+
     app.include_router(meetings_router)
 
-    from app.modules.transcripts.router import router as transcripts_router  # noqa: PLC0415
+    from app.modules.transcripts.router import (
+        router as transcripts_router,
+    )  # noqa: PLC0415
+
     app.include_router(transcripts_router)
 
     from app.modules.tasks.router import router as tasks_router  # noqa: PLC0415
+
     app.include_router(tasks_router)
 
     from app.modules.speakers.router import router as speakers_router  # noqa: PLC0415
+
     app.include_router(speakers_router)
 
     from app.modules.calendar.router import router as calendar_router  # noqa: PLC0415
+
     app.include_router(calendar_router)
 
     # Modules to add in later phases:
@@ -117,6 +128,7 @@ app = create_app()
 
 
 # ── Health check ───────────────────────────────────────────────────────────────
+
 
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:

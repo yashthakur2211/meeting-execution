@@ -69,7 +69,9 @@ def app() -> FastAPI:
 
 
 @pytest_asyncio.fixture
-async def client(app: FastAPI, db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+async def client(
+    app: FastAPI, db_session: AsyncSession
+) -> AsyncGenerator[AsyncClient, None]:
     """Return an AsyncClient wired to the test database session."""
 
     async def _override_get_db() -> AsyncGenerator[AsyncSession, None]:
@@ -121,7 +123,11 @@ async def auth_headers(client: AsyncClient) -> dict[str, str]:
     """Register a fresh user and return Bearer headers."""
     resp = await client.post(
         "/auth/register",
-        json={"name": "Auth User", "email": "authuser@example.com", "password": "securepass"},
+        json={
+            "name": "Auth User",
+            "email": "authuser@example.com",
+            "password": "securepass",
+        },
     )
     assert resp.status_code == 201
     token = resp.json()["access_token"]
@@ -129,7 +135,9 @@ async def auth_headers(client: AsyncClient) -> dict[str, str]:
 
 
 @pytest_asyncio.fixture
-async def organizer_headers(client: AsyncClient, db_session: AsyncSession) -> dict[str, str]:
+async def organizer_headers(
+    client: AsyncClient, db_session: AsyncSession
+) -> dict[str, str]:
     """Register a user, manually elevate to organizer, return Bearer headers."""
     resp = await client.post(
         "/auth/register",
@@ -139,6 +147,7 @@ async def organizer_headers(client: AsyncClient, db_session: AsyncSession) -> di
     data = resp.json()
     # Elevate role directly in DB
     from sqlalchemy import update  # noqa: PLC0415
+
     await db_session.execute(
         update(User).where(User.email == "org@example.com").values(role="organizer")
     )

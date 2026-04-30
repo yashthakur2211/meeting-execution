@@ -22,6 +22,7 @@ log = get_logger(__name__)
 
 # ── Task creation ──────────────────────────────────────────────────────────────
 
+
 async def create_tasks_from_extraction(
     db: AsyncSession,
     meeting_id: uuid.UUID,
@@ -81,7 +82,9 @@ async def create_follow_up_tasks_from_extraction(
         if not fu.item.strip():
             continue
 
-        trigger_type = fu.trigger_type if fu.trigger_type in ("date", "event") else "date"
+        trigger_type = (
+            fu.trigger_type if fu.trigger_type in ("date", "event") else "date"
+        )
         # For event-based follow-ups the "due" field is a description, not a parseable date
         due_date = _parse_due_date(fu.due) if trigger_type == "date" else None
 
@@ -124,12 +127,14 @@ def _parse_due_date(raw: str | None):  # type: ignore[return]
         return None
     try:
         from datetime import date
+
         return date.fromisoformat(raw)
     except ValueError:
         return None
 
 
 # ── Task retrieval ─────────────────────────────────────────────────────────────
+
 
 async def get_tasks_for_meeting(
     db: AsyncSession,
@@ -165,6 +170,7 @@ async def get_task(db: AsyncSession, task_id: uuid.UUID) -> Task:
 
 
 # ── Task updates ───────────────────────────────────────────────────────────────
+
 
 async def update_task(
     db: AsyncSession,
@@ -210,6 +216,7 @@ async def update_task(
 
 
 # ── Approval ───────────────────────────────────────────────────────────────────
+
 
 async def approve_task(
     db: AsyncSession,
@@ -274,13 +281,16 @@ async def approve_all_tasks(
 
 # ── Secure task tokens ─────────────────────────────────────────────────────────
 
+
 async def generate_task_token(
     db: AsyncSession,
     task_id: uuid.UUID,
 ) -> SecureTaskToken:
     """Create a new secure token for no-login task updates via email."""
     # expires_at column is TIMESTAMP WITH TIME ZONE — store aware UTC
-    expiry = datetime.now(timezone.utc) + timedelta(days=settings.TASK_TOKEN_EXPIRY_DAYS)
+    expiry = datetime.now(timezone.utc) + timedelta(
+        days=settings.TASK_TOKEN_EXPIRY_DAYS
+    )
     token_str = generate_secure_token()
 
     token = SecureTaskToken(
@@ -315,7 +325,9 @@ async def validate_token(
     return token, task
 
 
-async def _auto_complete_meeting_if_done(db: AsyncSession, meeting_id: uuid.UUID) -> None:
+async def _auto_complete_meeting_if_done(
+    db: AsyncSession, meeting_id: uuid.UUID
+) -> None:
     """Set meeting → COMPLETED when every active task is in a terminal state.
 
     Terminal task statuses: DONE, BLOCKED, CANCELLED.
@@ -348,9 +360,7 @@ async def _auto_complete_meeting_if_done(db: AsyncSession, meeting_id: uuid.UUID
 
     # Count total active tasks to avoid completing a meeting with no tasks at all
     total_result = await db.execute(
-        select(func.count())
-        .select_from(Task)
-        .where(Task.meeting_id == meeting_id)
+        select(func.count()).select_from(Task).where(Task.meeting_id == meeting_id)
     )
     if total_result.scalar_one() == 0:
         return
@@ -413,12 +423,15 @@ async def revoke_tokens_for_task(db: AsyncSession, task_id: uuid.UUID) -> None:
     """Revoke all active tokens for a task (e.g., when task is cancelled)."""
     await db.execute(
         update(SecureTaskToken)
-        .where(SecureTaskToken.task_id == task_id, SecureTaskToken.is_revoked.is_(False))
+        .where(
+            SecureTaskToken.task_id == task_id, SecureTaskToken.is_revoked.is_(False)
+        )
         .values(is_revoked=True)
     )
 
 
 # ── Task update history ────────────────────────────────────────────────────────
+
 
 async def get_task_history(db: AsyncSession, task_id: uuid.UUID) -> list[TaskUpdate]:
     result = await db.execute(

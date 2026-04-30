@@ -29,6 +29,7 @@ log = get_logger(__name__)
 
 # ── Session factory helper ─────────────────────────────────────────────────────
 
+
 @contextlib.asynccontextmanager
 async def _get_db(db: "AsyncSession | None" = None):
     """Yield db — either the injected test session or a fresh real session."""
@@ -36,11 +37,13 @@ async def _get_db(db: "AsyncSession | None" = None):
         yield db
         return
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
+
     async with AsyncSessionLocal() as session:
         yield session
 
 
 # ── 1. Mark overdue tasks ──────────────────────────────────────────────────────
+
 
 async def _do_mark_overdue(db: "AsyncSession | None" = None) -> dict:
     from sqlalchemy import func, select, update  # noqa: PLC0415
@@ -51,7 +54,9 @@ async def _do_mark_overdue(db: "AsyncSession | None" = None) -> dict:
     today = date.today()
     async with _get_db(db) as session:
         count_result = await session.execute(
-            select(func.count()).select_from(Task).where(
+            select(func.count())
+            .select_from(Task)
+            .where(
                 Task.due_date < today,
                 Task.is_overdue.is_(False),
                 Task.status.in_([TaskStatus.ACTIVE.value, TaskStatus.APPROVED.value]),
@@ -75,9 +80,8 @@ async def _do_mark_overdue(db: "AsyncSession | None" = None) -> dict:
     return {"marked_overdue": count}
 
 
-
-
 # ── 2. Auto-proceed speaker mapping (72h timeout) ─────────────────────────────
+
 
 async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     from sqlalchemy import select  # noqa: PLC0415
@@ -85,7 +89,9 @@ async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     from app.common.enums import MeetingStatus  # noqa: PLC0415
     from app.config.constants import AUTO_PROCEED_HOURS  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
-    from app.modules.speakers.service import auto_proceed_with_generic_labels  # noqa: PLC0415
+    from app.modules.speakers.service import (
+        auto_proceed_with_generic_labels,
+    )  # noqa: PLC0415
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=AUTO_PROCEED_HOURS)
     proceeded = 0
@@ -121,9 +127,8 @@ async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     return {"auto_proceeded": proceeded}
 
 
-
-
 # ── 3. Auto-complete meetings ──────────────────────────────────────────────────
+
 
 async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
     from sqlalchemy import func, select  # noqa: PLC0415
@@ -143,7 +148,9 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
 
         for meeting in active_meetings:
             open_result = await session.execute(
-                select(func.count()).select_from(Task).where(
+                select(func.count())
+                .select_from(Task)
+                .where(
                     Task.meeting_id == meeting.meeting_id,
                     Task.status.notin_(terminal_statuses),
                 )
@@ -151,9 +158,9 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
             open_count = open_result.scalar_one()
 
             total_result = await session.execute(
-                select(func.count()).select_from(Task).where(
-                    Task.meeting_id == meeting.meeting_id
-                )
+                select(func.count())
+                .select_from(Task)
+                .where(Task.meeting_id == meeting.meeting_id)
             )
             total = total_result.scalar_one()
 
@@ -172,9 +179,8 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
     return {"auto_completed": completed_count}
 
 
-
-
 # ── 4. Token cleanup ───────────────────────────────────────────────────────────
+
 
 async def _do_cleanup_tokens(db: "AsyncSession | None" = None) -> dict:
     from sqlalchemy import delete, func, select  # noqa: PLC0415
@@ -185,15 +191,19 @@ async def _do_cleanup_tokens(db: "AsyncSession | None" = None) -> dict:
     now = datetime.utcnow()
     async with _get_db(db) as session:
         count_result = await session.execute(
-            select(func.count()).select_from(SecureTaskToken).where(
-                (SecureTaskToken.expires_at < now) | SecureTaskToken.is_revoked.is_(True)
+            select(func.count())
+            .select_from(SecureTaskToken)
+            .where(
+                (SecureTaskToken.expires_at < now)
+                | SecureTaskToken.is_revoked.is_(True)
             )
         )
         count = count_result.scalar_one()
 
         await session.execute(
             delete(SecureTaskToken).where(
-                (SecureTaskToken.expires_at < now) | SecureTaskToken.is_revoked.is_(True)
+                (SecureTaskToken.expires_at < now)
+                | SecureTaskToken.is_revoked.is_(True)
             )
         )
         if db is None:
@@ -201,5 +211,3 @@ async def _do_cleanup_tokens(db: "AsyncSession | None" = None) -> dict:
 
     log.info("scheduled.tokens_cleaned", deleted=count)
     return {"tokens_deleted": count}
-
-

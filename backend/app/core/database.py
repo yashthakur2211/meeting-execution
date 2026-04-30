@@ -28,8 +28,8 @@ def _connect_args() -> dict:
 # ── Engine ─────────────────────────────────────────────────────────────────────
 engine = create_async_engine(
     settings.safe_database_url,
-    echo=not settings.is_production,   # SQL logging in dev only
-    pool_pre_ping=True,                # detect stale connections
+    echo=not settings.is_production,  # SQL logging in dev only
+    pool_pre_ping=True,  # detect stale connections
     pool_size=10,
     max_overflow=20,
     connect_args=_connect_args(),
@@ -39,7 +39,7 @@ engine = create_async_engine(
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    expire_on_commit=False,   # avoid lazy-load errors after commit
+    expire_on_commit=False,  # avoid lazy-load errors after commit
     autoflush=False,
     autocommit=False,
 )
@@ -48,6 +48,7 @@ AsyncSessionLocal = async_sessionmaker(
 # ── Declarative base ───────────────────────────────────────────────────────────
 class Base(DeclarativeBase):
     """All ORM models inherit from this base."""
+
     pass
 
 

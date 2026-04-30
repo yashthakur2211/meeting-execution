@@ -40,11 +40,14 @@ async def _do_generate_summary(meeting_id: str, summary_text: str = "") -> str:
         meeting = meeting_result.scalar_one()
 
         if meeting.status == MeetingStatus.CANCELLED.value:
-            log.info("pipeline.summary_skipped", meeting_id=meeting_id, reason="cancelled")
+            log.info(
+                "pipeline.summary_skipped", meeting_id=meeting_id, reason="cancelled"
+            )
             return meeting_id
 
         # Avoid duplicates on retry
         from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+
         existing = await db.execute(
             select(MeetingSummary).where(MeetingSummary.meeting_id == mid)
         )
@@ -53,9 +56,7 @@ async def _do_generate_summary(meeting_id: str, summary_text: str = "") -> str:
             return meeting_id
 
         if not summary_text:
-            tasks_result = await db.execute(
-                select(Task).where(Task.meeting_id == mid)
-            )
+            tasks_result = await db.execute(select(Task).where(Task.meeting_id == mid))
             tasks = tasks_result.scalars().all()
             summary_text = f"Meeting processed. {len(tasks)} action item(s) extracted."
 
@@ -64,4 +65,3 @@ async def _do_generate_summary(meeting_id: str, summary_text: str = "") -> str:
 
     log.info("summary.saved", meeting_id=meeting_id)
     return meeting_id
-

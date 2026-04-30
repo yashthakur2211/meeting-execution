@@ -10,14 +10,17 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 # ── Unmapped speaker info (returned to frontend for the mapping modal) ─────────
 
+
 class SpeakerSample(BaseModel):
     """A short quote from the transcript to help the organizer identify the speaker."""
+
     text: str
-    start_time: float | None = None   # seconds
+    start_time: float | None = None  # seconds
 
 
 class UnmappedSpeaker(BaseModel):
     """One unidentified speaker label with sample quotes."""
+
     speaker_label: str
     samples: list[SpeakerSample] = Field(
         default_factory=list,
@@ -27,6 +30,7 @@ class UnmappedSpeaker(BaseModel):
 
 class UnmappedSpeakersResponse(BaseModel):
     """Response for GET /meetings/{id}/speakers/unmapped."""
+
     meeting_id: uuid.UUID
     unmapped: list[UnmappedSpeaker]
     total_speakers: int
@@ -35,19 +39,23 @@ class UnmappedSpeakersResponse(BaseModel):
 
 # ── Mapping submission ─────────────────────────────────────────────────────────
 
+
 class SpeakerMappingItem(BaseModel):
     """A single speaker-label → attendee-email mapping."""
+
     speaker_label: str = Field(..., min_length=1, max_length=50)
     email: EmailStr
 
 
 class SubmitMappingsRequest(BaseModel):
     """Body for POST /meetings/{id}/speakers/mappings."""
+
     mappings: list[SpeakerMappingItem] = Field(..., min_length=1)
 
 
 class MappingResult(BaseModel):
     """One resolved mapping row."""
+
     speaker_label: str
     mapped_email: str
     mapped_by: str
@@ -55,6 +63,7 @@ class MappingResult(BaseModel):
 
 class SubmitMappingsResponse(BaseModel):
     """Response after saving mappings."""
+
     meeting_id: uuid.UUID
     saved: list[MappingResult]
     remaining_unmapped: int
@@ -62,6 +71,7 @@ class SubmitMappingsResponse(BaseModel):
 
 
 # ── Existing mapping record ────────────────────────────────────────────────────
+
 
 class SpeakerMappingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

@@ -31,13 +31,17 @@ class Task(Base):
     due_date: Mapped[date | None] = mapped_column(Date, index=True)
     confidence: Mapped[float | None] = mapped_column(Numeric(4, 3))
     owner_reason: Mapped[str | None] = mapped_column(String(50))
-    priority: Mapped[str | None] = mapped_column(String(10))    # High | Medium | Low
-    context: Mapped[str | None] = mapped_column(Text)           # why this task exists
+    priority: Mapped[str | None] = mapped_column(String(10))  # High | Medium | Low
+    context: Mapped[str | None] = mapped_column(Text)  # why this task exists
     # Follow-up fields (task_type = 'follow_up')
-    task_type: Mapped[str] = mapped_column(String(20), nullable=False, default="task", index=True)
-    trigger_type: Mapped[str | None] = mapped_column(String(10))       # 'date' | 'event'
-    trigger_condition: Mapped[str | None] = mapped_column(Text)        # "After client responds"
-    expected_outcome: Mapped[str | None] = mapped_column(Text)         # what "done" looks like
+    task_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="task", index=True
+    )
+    trigger_type: Mapped[str | None] = mapped_column(String(10))  # 'date' | 'event'
+    trigger_condition: Mapped[str | None] = mapped_column(
+        Text
+    )  # "After client responds"
+    expected_outcome: Mapped[str | None] = mapped_column(Text)  # what "done" looks like
     source_segment_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("transcript_segments.segment_id", ondelete="SET NULL"),
     )
@@ -110,9 +114,13 @@ class SecureTaskToken(Base):
         nullable=False,
         index=True,
     )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default="now()"
+    )
 
     task: Mapped[Task] = relationship("Task", back_populates="tokens")
 

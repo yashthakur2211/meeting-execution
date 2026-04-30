@@ -47,7 +47,9 @@ log = get_logger(__name__)
 
 
 @router.get("/accounts", response_model=list[ConnectedAccountResponse])
-async def list_accounts(current_user: CurrentUser, db: DbDep) -> list[ConnectedAccountResponse]:
+async def list_accounts(
+    current_user: CurrentUser, db: DbDep
+) -> list[ConnectedAccountResponse]:
     accounts = await service.get_connected_accounts(db, current_user.user_id)
     return [ConnectedAccountResponse.model_validate(a) for a in accounts]
 
@@ -70,9 +72,13 @@ async def disconnect_account(
 async def google_auth_url(current_user: CurrentUser) -> CalendarAuthUrlResponse:
     """Return the Google consent-screen URL; frontend opens it in a new tab/redirect."""
     if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=503, detail="Google Calendar integration is not configured.")
+        raise HTTPException(
+            status_code=503, detail="Google Calendar integration is not configured."
+        )
 
-    from app.integrations.google_calendar.client import GoogleCalendarClient  # noqa: PLC0415
+    from app.integrations.google_calendar.client import (
+        GoogleCalendarClient,
+    )  # noqa: PLC0415
 
     state = service.create_oauth_state(current_user.user_id)
     gc = GoogleCalendarClient(
@@ -90,7 +96,9 @@ async def google_callback(
     db: DbDep,
 ) -> RedirectResponse:
     """OAuth callback — exchange code, persist tokens, redirect to frontend."""
-    from app.integrations.google_calendar.client import GoogleCalendarClient  # noqa: PLC0415
+    from app.integrations.google_calendar.client import (
+        GoogleCalendarClient,
+    )  # noqa: PLC0415
 
     try:
         user_id = service.decode_oauth_state(state)
@@ -117,7 +125,10 @@ async def google_callback(
 
         # Kick off initial background sync
         try:
-            from app.jobs.calendar_sync_tasks import sync_user_calendars  # noqa: PLC0415
+            from app.jobs.calendar_sync_tasks import (
+                sync_user_calendars,
+            )  # noqa: PLC0415
+
             sync_user_calendars.delay(str(user_id))
         except Exception:  # noqa: BLE001
             pass  # Sync is best-effort; don't fail the OAuth flow
@@ -141,9 +152,13 @@ async def google_callback(
 async def microsoft_auth_url(current_user: CurrentUser) -> CalendarAuthUrlResponse:
     """Return the Microsoft consent-screen URL."""
     if not settings.MICROSOFT_CLIENT_ID:
-        raise HTTPException(status_code=503, detail="Microsoft Calendar integration is not configured.")
+        raise HTTPException(
+            status_code=503, detail="Microsoft Calendar integration is not configured."
+        )
 
-    from app.integrations.microsoft_graph.client import MicrosoftGraphClient  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import (
+        MicrosoftGraphClient,
+    )  # noqa: PLC0415
 
     state = service.create_oauth_state(current_user.user_id)
     mc = MicrosoftGraphClient(
@@ -151,7 +166,9 @@ async def microsoft_auth_url(current_user: CurrentUser) -> CalendarAuthUrlRespon
         settings.MICROSOFT_CLIENT_SECRET,
         redirect_uri=f"{settings.BACKEND_URL}/api/calendar/microsoft/callback",
     )
-    return CalendarAuthUrlResponse(auth_url=mc.get_auth_url(state), provider="microsoft")
+    return CalendarAuthUrlResponse(
+        auth_url=mc.get_auth_url(state), provider="microsoft"
+    )
 
 
 @router.get("/microsoft/callback", include_in_schema=False)
@@ -160,7 +177,9 @@ async def microsoft_callback(
     state: str,
     db: DbDep,
 ) -> RedirectResponse:
-    from app.integrations.microsoft_graph.client import MicrosoftGraphClient  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import (
+        MicrosoftGraphClient,
+    )  # noqa: PLC0415
 
     try:
         user_id = service.decode_oauth_state(state)
@@ -188,7 +207,10 @@ async def microsoft_callback(
         await db.commit()
 
         try:
-            from app.jobs.calendar_sync_tasks import sync_user_calendars  # noqa: PLC0415
+            from app.jobs.calendar_sync_tasks import (
+                sync_user_calendars,
+            )  # noqa: PLC0415
+
             sync_user_calendars.delay(str(user_id))
         except Exception:  # noqa: BLE001
             pass

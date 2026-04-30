@@ -26,6 +26,7 @@ from app.modules.tasks.service import (
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
 
+
 @pytest_asyncio.fixture
 async def meeting(db_session: AsyncSession) -> Meeting:
     m = Meeting(
@@ -63,12 +64,15 @@ def _extraction_result(
 
 # ── create_tasks_from_extraction ───────────────────────────────────────────────
 
+
 class TestCreateTasksFromExtraction:
     async def test_high_confidence_with_email_is_pending_approval(
         self, db_session: AsyncSession, meeting: Meeting
     ):
         result = _extraction_result(confidence=0.9, email="john@example.com")
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert len(tasks) == 1
         assert tasks[0].status == TaskStatus.PENDING_APPROVAL.value
         assert tasks[0].assignee_email == "john@example.com"
@@ -77,14 +81,18 @@ class TestCreateTasksFromExtraction:
         self, db_session: AsyncSession, meeting: Meeting
     ):
         result = _extraction_result(confidence=0.3, email=None)
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert tasks[0].status == TaskStatus.NEEDS_CONFIRMATION.value
 
     async def test_medium_confidence_no_email_is_needs_confirmation(
         self, db_session: AsyncSession, meeting: Meeting
     ):
         result = _extraction_result(confidence=0.5, email=None)
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert tasks[0].status == TaskStatus.NEEDS_CONFIRMATION.value
 
     async def test_empty_description_skipped(
@@ -103,14 +111,18 @@ class TestCreateTasksFromExtraction:
                 )
             ]
         )
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert tasks == []
 
     async def test_due_date_parsed_correctly(
         self, db_session: AsyncSession, meeting: Meeting
     ):
         result = _extraction_result()
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert tasks[0].due_date == date(2026, 5, 1)
 
     async def test_invalid_due_date_becomes_none(
@@ -129,11 +141,14 @@ class TestCreateTasksFromExtraction:
                 )
             ]
         )
-        tasks = await create_tasks_from_extraction(db_session, meeting.meeting_id, result)
+        tasks = await create_tasks_from_extraction(
+            db_session, meeting.meeting_id, result
+        )
         assert tasks[0].due_date is None
 
 
 # ── approve_task ───────────────────────────────────────────────────────────────
+
 
 class TestApproveTask:
     @pytest_asyncio.fixture
@@ -153,13 +168,16 @@ class TestApproveTask:
     async def test_approve_sets_approved_status(
         self, db_session: AsyncSession, pending_task: Task
     ):
-        task = await approve_task(db_session, pending_task.task_id, approved_by="org-uuid")
+        task = await approve_task(
+            db_session, pending_task.task_id, approved_by="org-uuid"
+        )
         assert task.status == TaskStatus.APPROVED.value
 
     async def test_approve_creates_history_record(
         self, db_session: AsyncSession, pending_task: Task
     ):
         from app.modules.tasks.service import get_task_history  # noqa: PLC0415
+
         await approve_task(db_session, pending_task.task_id)
         history = await get_task_history(db_session, pending_task.task_id)
         assert len(history) == 1
@@ -168,11 +186,13 @@ class TestApproveTask:
 
     async def test_approve_nonexistent_raises_not_found(self, db_session: AsyncSession):
         from app.core.exceptions import NotFoundError  # noqa: PLC0415
+
         with pytest.raises(NotFoundError):
             await approve_task(db_session, uuid.uuid4())
 
 
 # ── approve_all_tasks ──────────────────────────────────────────────────────────
+
 
 class TestApproveAllTasks:
     @pytest_asyncio.fixture
@@ -199,8 +219,8 @@ class TestApproveAllTasks:
         approved, skipped = await approve_all_tasks(
             db_session, meeting.meeting_id, min_confidence=0.6
         )
-        assert approved == 2   # confidence 0.9 and 0.7
-        assert skipped == 2    # confidence 0.5 and 0.3
+        assert approved == 2  # confidence 0.9 and 0.7
+        assert skipped == 2  # confidence 0.5 and 0.3
 
     async def test_approve_all_with_low_threshold(
         self, db_session: AsyncSession, tasks_set: list[Task], meeting: Meeting
@@ -220,6 +240,7 @@ class TestApproveAllTasks:
 
 
 # ── Secure tokens ──────────────────────────────────────────────────────────────
+
 
 class TestSecureTokens:
     @pytest_asyncio.fixture
@@ -255,6 +276,7 @@ class TestSecureTokens:
 
     async def test_validate_nonexistent_token_raises(self, db_session: AsyncSession):
         from app.core.exceptions import ValidationError  # noqa: PLC0415
+
         with pytest.raises(ValidationError, match="Invalid token"):
             await validate_token(db_session, "nonexistent-token-string")
 
@@ -262,6 +284,7 @@ class TestSecureTokens:
         self, db_session: AsyncSession, approved_task: Task
     ):
         from app.core.exceptions import ValidationError  # noqa: PLC0415
+
         token_obj = await generate_task_token(db_session, approved_task.task_id)
         token_obj.is_revoked = True
         await db_session.flush()
@@ -272,6 +295,7 @@ class TestSecureTokens:
         self, db_session: AsyncSession, approved_task: Task
     ):
         from app.core.exceptions import ValidationError  # noqa: PLC0415
+
         token_obj = await generate_task_token(db_session, approved_task.task_id)
         token_obj.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
         await db_session.flush()
@@ -292,6 +316,7 @@ class TestSecureTokens:
 
 
 # ── API endpoints ──────────────────────────────────────────────────────────────
+
 
 class TestTasksApi:
     @pytest_asyncio.fixture
@@ -347,19 +372,20 @@ class TestTasksApi:
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["approved_count"] == 1   # only 0.9 confidence passes
-        assert data["skipped_count"] == 1    # 0.5 skipped
+        assert data["approved_count"] == 1  # only 0.9 confidence passes
+        assert data["skipped_count"] == 1  # 0.5 skipped
 
     async def test_token_update_public_endpoint(
         self, client: AsyncClient, db_session: AsyncSession, meeting_with_tasks: dict
     ):
         """PATCH /tasks/update with a valid token updates task status."""
         from sqlalchemy import select  # noqa: PLC0415
+
         # Get a task from the meeting
         result = await db_session.execute(
-            select(Task).where(
-                Task.meeting_id == uuid.UUID(meeting_with_tasks["meeting_id"])
-            ).limit(1)
+            select(Task)
+            .where(Task.meeting_id == uuid.UUID(meeting_with_tasks["meeting_id"]))
+            .limit(1)
         )
         task = result.scalar_one()
 

@@ -31,6 +31,7 @@ _limiter = Limiter(key_func=get_remote_address)
 
 # ── Meeting-scoped task endpoints ──────────────────────────────────────────────
 
+
 @router.get(
     "/meetings/{meeting_id}/tasks",
     response_model=TaskListResponse,
@@ -80,6 +81,7 @@ async def approve_all_tasks(
 # ── Public token-gated endpoints (no auth required) ───────────────────────────
 # IMPORTANT: these must be registered BEFORE /tasks/{task_id} so FastAPI does
 # not try to coerce the literal path segment "update" into a UUID.
+
 
 @router.get(
     "/tasks/update",
@@ -165,12 +167,14 @@ async def apply_task_token_update(
     # Fire-and-forget notification when proof is submitted for review
     if body.status == "done_pending_review":
         from app.jobs.email_tasks import notify_proof_submitted  # noqa: PLC0415
+
         notify_proof_submitted.delay(str(task.task_id))
 
     return TaskResponse.from_orm_with_label(task)
 
 
 # ── Individual task endpoints ──────────────────────────────────────────────────
+
 
 async def _assert_task_owner(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID):
     """Verify the calling user owns the meeting this task belongs to."""
@@ -220,7 +224,9 @@ async def approve_task(
 ) -> TaskResponse:
     """Approve a single task — moves it to APPROVED status."""
     await _assert_task_owner(db, task_id, current_user.user_id)
-    task = await service.approve_task(db, task_id, approved_by=str(current_user.user_id))
+    task = await service.approve_task(
+        db, task_id, approved_by=str(current_user.user_id)
+    )
     await db.commit()
     return TaskResponse.from_orm_with_label(task)
 

@@ -8,6 +8,7 @@ pytestmark = pytest.mark.asyncio
 
 # ── POST /auth/register ────────────────────────────────────────────────────────
 
+
 async def test_register_success(client: AsyncClient) -> None:
     resp = await client.post(
         "/auth/register",
@@ -57,6 +58,7 @@ async def test_register_blank_name(client: AsyncClient) -> None:
 
 # ── POST /auth/login ───────────────────────────────────────────────────────────
 
+
 async def test_login_success(client: AsyncClient) -> None:
     await client.post(
         "/auth/register",
@@ -94,6 +96,7 @@ async def test_login_unknown_email(client: AsyncClient) -> None:
 
 # ── POST /auth/refresh ─────────────────────────────────────────────────────────
 
+
 async def test_refresh_success(client: AsyncClient) -> None:
     reg = await client.post(
         "/auth/register",
@@ -128,6 +131,7 @@ async def test_refresh_invalid_token(client: AsyncClient) -> None:
 
 # ── GET /auth/me ──────────────────────────────────────────────────────────────
 
+
 async def test_me_authenticated(client: AsyncClient, auth_headers: dict) -> None:
     resp = await client.get("/auth/me", headers=auth_headers)
     assert resp.status_code == 200
@@ -148,6 +152,7 @@ async def test_me_invalid_token(client: AsyncClient) -> None:
 
 
 # ── Health sanity check ────────────────────────────────────────────────────────
+
 
 async def test_health(client: AsyncClient) -> None:
     resp = await client.get("/health")

@@ -21,7 +21,9 @@ log = get_logger(__name__)
 async def _do_transcribe(meeting_id: str) -> str:
     """Core async transcription logic."""
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.azure_speech.client import azure_speech_client  # noqa: PLC0415
+    from app.integrations.azure_speech.client import (
+        azure_speech_client,
+    )  # noqa: PLC0415
     from app.integrations.storage.azure_blob import blob_storage  # noqa: PLC0415
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
@@ -41,7 +43,9 @@ async def _do_transcribe(meeting_id: str) -> str:
             raise ValueError(f"No recording found for meeting {meeting_id}")
 
         # Generate a short-lived SAS URL so Azure Speech can access the blob
-        sas_url = await blob_storage.generate_sas_url(recording.blob_url, expiry_hours=2)
+        sas_url = await blob_storage.generate_sas_url(
+            recording.blob_url, expiry_hours=2
+        )
         log.info("transcription.start", meeting_id=meeting_id)
 
         # ── Transcribe ─────────────────────────────────────────────────────
@@ -55,11 +59,7 @@ async def _do_transcribe(meeting_id: str) -> str:
             select(Attendance).where(Attendance.meeting_id == mid)
         )
         attendees = attendees_result.scalars().all()
-        attendee_names = {
-            a.name.lower().strip(): a.email
-            for a in attendees
-            if a.name
-        }
+        attendee_names = {a.name.lower().strip(): a.email for a in attendees if a.name}
 
         auto_mapped: set[str] = set()
         for speaker_label in result.speaker_labels:
@@ -86,7 +86,9 @@ async def _do_transcribe(meeting_id: str) -> str:
         meeting = meeting_result.scalar_one()
 
         if meeting.status == MeetingStatus.CANCELLED.value:
-            log.info("pipeline.transcribe_skipped", meeting_id=meeting_id, reason="cancelled")
+            log.info(
+                "pipeline.transcribe_skipped", meeting_id=meeting_id, reason="cancelled"
+            )
             return meeting_id
 
         if unresolved and attendees:
@@ -124,9 +126,7 @@ def _match_speaker_to_attendee(
         r"(?:i am|i'm|this is|my name is)\s+([a-z]+)",
     ]
     speaker_text = " ".join(
-        seg.text.lower()
-        for seg in segments
-        if seg.speaker_label == speaker_label
+        seg.text.lower() for seg in segments if seg.speaker_label == speaker_label
     )
 
     for pattern in introduction_patterns:

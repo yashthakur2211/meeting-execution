@@ -22,6 +22,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 # ── Password helpers ───────────────────────────────────────────────────────────
 
+
 def hash_password(plain: str) -> str:
     """Return a bcrypt hash of *plain*."""
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
@@ -33,6 +34,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 # ── JWT helpers ────────────────────────────────────────────────────────────────
+
 
 def create_access_token(
     data: dict[str, Any],
@@ -86,12 +88,14 @@ def decode_token(token: str) -> dict[str, Any]:
 
 # ── Secure random token ────────────────────────────────────────────────────────
 
+
 def generate_secure_token() -> str:
     """Return a 32-byte URL-safe random token for use in secure email links."""
     return secrets.token_urlsafe(32)
 
 
 # ── FastAPI dependency ─────────────────────────────────────────────────────────
+
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),

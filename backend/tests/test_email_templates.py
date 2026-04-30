@@ -3,11 +3,14 @@
 No DB, no network — pure rendering tests.
 """
 
-
-from app.integrations.email.templates import render_task_assignment, render_task_reminder
+from app.integrations.email.templates import (
+    render_task_assignment,
+    render_task_reminder,
+)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
 
 def _make_tasks(n: int = 2) -> list[dict]:
     return [
@@ -22,6 +25,7 @@ def _make_tasks(n: int = 2) -> list[dict]:
 
 
 # ── render_task_assignment ─────────────────────────────────────────────────────
+
 
 class TestRenderTaskAssignment:
     def test_returns_html_and_plain(self):
@@ -126,6 +130,7 @@ class TestRenderTaskAssignment:
 
 
 # ── render_task_reminder ───────────────────────────────────────────────────────
+
 
 class TestRenderTaskReminder:
     def test_returns_html_and_plain(self):

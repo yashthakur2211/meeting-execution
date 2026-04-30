@@ -24,13 +24,17 @@ class SpeakerMapping(Base):
     )
     speaker_label: Mapped[str] = mapped_column(String(50), nullable=False)
     mapped_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    mapped_by: Mapped[str] = mapped_column(String(50), nullable=False, server_default="manual")
+    mapped_by: Mapped[str] = mapped_column(
+        String(50), nullable=False, server_default="manual"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
 
     __table_args__ = (
-        UniqueConstraint("meeting_id", "speaker_label", name="uq_speaker_mapping_meeting_label"),
+        UniqueConstraint(
+            "meeting_id", "speaker_label", name="uq_speaker_mapping_meeting_label"
+        ),
     )
 
     def __repr__(self) -> str:

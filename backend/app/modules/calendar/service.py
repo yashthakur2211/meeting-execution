@@ -54,7 +54,9 @@ def decode_oauth_state(state: str) -> uuid.UUID:
     try:
         payload = jwt.decode(state, settings.SECRET_KEY, algorithms=["HS256"])
     except jwt.ExpiredSignatureError as exc:
-        raise UnauthorizedError("OAuth state has expired. Please try connecting again.") from exc
+        raise UnauthorizedError(
+            "OAuth state has expired. Please try connecting again."
+        ) from exc
     except jwt.InvalidTokenError as exc:
         raise UnauthorizedError("Invalid OAuth state parameter.") from exc
 
@@ -68,7 +70,9 @@ def decode_oauth_state(state: str) -> uuid.UUID:
 
 
 async def _refresh_google(db: AsyncSession, account: ConnectedAccount) -> str:
-    from app.integrations.google_calendar.client import GoogleCalendarClient  # noqa: PLC0415
+    from app.integrations.google_calendar.client import (
+        GoogleCalendarClient,
+    )  # noqa: PLC0415
 
     client = GoogleCalendarClient(
         client_id=settings.GOOGLE_CLIENT_ID,
@@ -82,7 +86,9 @@ async def _refresh_google(db: AsyncSession, account: ConnectedAccount) -> str:
 
 
 async def _refresh_microsoft(db: AsyncSession, account: ConnectedAccount) -> str:
-    from app.integrations.microsoft_graph.client import MicrosoftGraphClient  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import (
+        MicrosoftGraphClient,
+    )  # noqa: PLC0415
 
     client = MicrosoftGraphClient(
         client_id=settings.MICROSOFT_CLIENT_ID,
@@ -101,7 +107,9 @@ def _apply_token_update(account: ConnectedAccount, token_data: dict[str, Any]) -
     if "refresh_token" in token_data:
         account.refresh_token = encrypt_token(token_data["refresh_token"])
     expires_in = token_data.get("expires_in", 3600)
-    account.token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
+    account.token_expires_at = datetime.now(timezone.utc) + timedelta(
+        seconds=expires_in
+    )
     account.updated_at = datetime.now(timezone.utc)
 
 
@@ -110,7 +118,9 @@ async def get_valid_access_token(db: AsyncSession, account: ConnectedAccount) ->
     now = datetime.now(timezone.utc)
     expires = account.token_expires_at
     if expires:
-        expires = expires.replace(tzinfo=timezone.utc) if expires.tzinfo is None else expires
+        expires = (
+            expires.replace(tzinfo=timezone.utc) if expires.tzinfo is None else expires
+        )
 
     needs_refresh = expires is None or (expires - now) < timedelta(minutes=5)
 
@@ -212,7 +222,9 @@ async def upsert_connected_account(
         account.access_token = encrypt_token(access_token)
         if refresh_token:
             account.refresh_token = encrypt_token(refresh_token)
-        account.token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
+        account.token_expires_at = datetime.now(timezone.utc) + timedelta(
+            seconds=expires_in
+        )
         account.scopes = scopes
         account.is_active = True
         account.updated_at = datetime.now(timezone.utc)
@@ -257,7 +269,9 @@ def _normalize_google(
     meeting_link: str | None = raw.get("hangoutLink")
     if not meeting_link:
         entry_points = raw.get("conferenceData", {}).get("entryPoints", [])
-        video_ep = next((ep for ep in entry_points if ep.get("entryPointType") == "video"), None)
+        video_ep = next(
+            (ep for ep in entry_points if ep.get("entryPointType") == "video"), None
+        )
         if video_ep:
             meeting_link = video_ep.get("uri")
 
@@ -292,7 +306,9 @@ def _normalize_google(
 
 def _parse_ms_datetime(dt_obj: dict[str, Any]) -> datetime:
     dt_str = dt_obj.get("dateTime", "")
-    dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00") if dt_str.endswith("Z") else dt_str)
+    dt = datetime.fromisoformat(
+        dt_str.replace("Z", "+00:00") if dt_str.endswith("Z") else dt_str
+    )
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
@@ -362,24 +378,32 @@ async def sync_account(
 
     try:
         if account.provider == "google":
-            from app.integrations.google_calendar.client import GoogleCalendarClient  # noqa: PLC0415
+            from app.integrations.google_calendar.client import (
+                GoogleCalendarClient,
+            )  # noqa: PLC0415
 
             gc = GoogleCalendarClient(
                 settings.GOOGLE_CLIENT_ID,
                 settings.GOOGLE_CLIENT_SECRET,
                 f"{settings.BACKEND_URL}/api/calendar/google/callback",
             )
-            raw_events = await gc.list_events(access_token, time_min=time_min, time_max=time_max)
+            raw_events = await gc.list_events(
+                access_token, time_min=time_min, time_max=time_max
+            )
             normalizer = _normalize_google
         else:
-            from app.integrations.microsoft_graph.client import MicrosoftGraphClient  # noqa: PLC0415
+            from app.integrations.microsoft_graph.client import (
+                MicrosoftGraphClient,
+            )  # noqa: PLC0415
 
             mc = MicrosoftGraphClient(
                 settings.MICROSOFT_CLIENT_ID,
                 settings.MICROSOFT_CLIENT_SECRET,
                 f"{settings.BACKEND_URL}/api/calendar/microsoft/callback",
             )
-            raw_events = await mc.list_events(access_token, start_dt=time_min, end_dt=time_max)
+            raw_events = await mc.list_events(
+                access_token, start_dt=time_min, end_dt=time_max
+            )
             normalizer = _normalize_microsoft
     except Exception as exc:
         log.error(
@@ -393,7 +417,9 @@ async def sync_account(
     new_count = updated_count = completed_count = 0
 
     for raw in raw_events:
-        event_fields, participants = normalizer(raw, account.account_id, account.user_id)
+        event_fields, participants = normalizer(
+            raw, account.account_id, account.user_id
+        )
 
         result = await db.execute(
             select(CalendarEvent).where(
@@ -413,8 +439,14 @@ async def sync_account(
         else:
             # Only update mutable fields; preserve processed flag
             for field in (
-                "title", "description", "start_time", "end_time",
-                "meeting_link", "status", "organizer_email", "organizer_name",
+                "title",
+                "description",
+                "start_time",
+                "end_time",
+                "meeting_link",
+                "status",
+                "organizer_email",
+                "organizer_name",
             ):
                 setattr(event, field, event_fields[field])
             event.last_synced_at = now
@@ -441,12 +473,15 @@ async def sync_account(
     return {"new": new_count, "updated": updated_count, "completed": completed_count}
 
 
-async def sync_all_for_user(
-    db: AsyncSession, user_id: uuid.UUID
-) -> dict[str, int]:
+async def sync_all_for_user(db: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
     """Sync every active connected account for a user; aggregate counts."""
     accounts = await get_connected_accounts(db, user_id)
-    totals = {"synced_accounts": 0, "new_events": 0, "updated_events": 0, "completed_detected": 0}
+    totals = {
+        "synced_accounts": 0,
+        "new_events": 0,
+        "updated_events": 0,
+        "completed_detected": 0,
+    }
     for account in accounts:
         counts = await sync_account(db, account)
         totals["synced_accounts"] += 1
@@ -491,8 +526,7 @@ async def list_events(
     upcoming_count = upcoming_res.scalar_one()
 
     rows = await db.execute(
-        base_q
-        .order_by(CalendarEvent.start_time.desc())
+        base_q.order_by(CalendarEvent.start_time.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
