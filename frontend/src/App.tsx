@@ -13,7 +13,6 @@ import { NewMeetingPage } from '@/pages/NewMeetingPage'
 import { MeetingDetailPage } from '@/pages/MeetingDetailPage'
 import { TaskUpdatePage } from '@/pages/TaskUpdatePage'
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage'
-import { CalendarPage } from '@/pages/CalendarPage'
 
 export default function App() {
   return (
@@ -36,7 +35,6 @@ export default function App() {
               <Route path="/meetings" element={<MeetingsPage />} />
               <Route path="/meetings/new" element={<NewMeetingPage />} />
               <Route path="/meetings/:id" element={<MeetingDetailPage />} />
-              <Route path="/calendar" element={<CalendarPage />} />
 
               {/* Catch-all inside protected area */}
               <Route path="*" element={<Navigate to="/dashboard" replace />} />

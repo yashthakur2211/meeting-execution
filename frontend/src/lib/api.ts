@@ -218,37 +218,6 @@ export const speakersApi = {
   ) => api.post(`/meetings/${meetingId}/speakers/mappings`, { mappings }),
 }
 
-export const calendarApi = {
-  // Connected accounts
-  listAccounts: () =>
-    api.get('/calendar/accounts'),
-
-  disconnectAccount: (accountId: string) =>
-    api.delete(`/calendar/accounts/${accountId}`),
-
-  // OAuth
-  getGoogleAuthUrl: () =>
-    api.get('/calendar/google/auth'),
-
-  getMicrosoftAuthUrl: () =>
-    api.get('/calendar/microsoft/auth'),
-
-  // Events
-  listEvents: (page = 1, pageSize = 50, filter?: 'upcoming' | 'past') =>
-    api.get('/calendar/events', { params: { page, page_size: pageSize, filter } }),
-
-  getEvent: (eventId: string) =>
-    api.get(`/calendar/events/${eventId}`),
-
-  // Sync
-  sync: () =>
-    api.post('/calendar/sync'),
-
-  // Process → Meeting
-  processEvent: (eventId: string) =>
-    api.post(`/calendar/events/${eventId}/process`),
-}
-
 export const tasksApi = {
   list: (meetingId: string, page = 1, pageSize = 50) =>
     api.get(`/meetings/${meetingId}/tasks`, {

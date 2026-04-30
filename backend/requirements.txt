@@ -47,9 +47,6 @@ pypdf==5.1.0
 # Excel / spreadsheet parsing (attendee import)
 openpyxl==3.1.5
 
-# Token encryption (OAuth tokens at rest)
-cryptography==42.0.8
-
 # Logging
 structlog==24.4.0
 
