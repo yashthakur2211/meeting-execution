@@ -94,7 +94,8 @@ class EmailClient:
     # ── Azure Communication Services ───────────────────────────────────────────
 
     async def _send_acs(self, message: EmailMessage) -> None:
-        from azure.communication.email import EmailClient as ACSEmailClient  # type: ignore[import]
+        from azure.communication.email import \
+            EmailClient as ACSEmailClient  # type: ignore[import]
 
         def _send_sync() -> None:
             client = ACSEmailClient.from_connection_string(
@@ -134,7 +135,8 @@ class EmailClient:
 
     async def _send_sendgrid(self, message: EmailMessage) -> None:
         import sendgrid  # type: ignore[import]
-        from sendgrid.helpers.mail import Content, Email, Mail, To  # type: ignore[import]
+        from sendgrid.helpers.mail import (Content,  # type: ignore[import]
+                                           Email, Mail, To)
 
         sg = sendgrid.SendGridAPIClient(api_key=settings.SENDGRID_API_KEY)
         mail = Mail(
@@ -147,7 +149,8 @@ class EmailClient:
             mail.add_content(Content("text/plain", message.text))
 
         if message.attachments:
-            from sendgrid.helpers.mail import Attachment, FileContent, FileName, FileType, Disposition  # type: ignore[import]
+            from sendgrid.helpers.mail import (  # type: ignore[import]
+                Attachment, Disposition, FileContent, FileName, FileType)
 
             for a in message.attachments:
                 att = Attachment(

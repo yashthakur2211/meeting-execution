@@ -108,8 +108,9 @@ async def get_current_user(
         HTTPException 401: If the user no longer exists or is inactive.
     """
     # Avoid circular import — import inside function
-    from app.modules.auth.models import User  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
+
+    from app.modules.auth.models import User  # noqa: PLC0415
 
     if credentials is None:
         raise HTTPException(

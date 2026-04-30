@@ -7,16 +7,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import UserRole
-from app.core.exceptions import ConflictError, UnauthorizedError, ValidationError
-from app.core.security import (
-    create_access_token,
-    create_refresh_token,
-    generate_secure_token,
-    hash_password,
-    verify_password,
-)
+from app.core.exceptions import (ConflictError, UnauthorizedError,
+                                 ValidationError)
+from app.core.security import (create_access_token, create_refresh_token,
+                               generate_secure_token, hash_password,
+                               verify_password)
 from app.modules.auth.models import EmailVerificationToken, User
-from app.modules.auth.schemas import RegisterRequest, TokenResponse, UserResponse
+from app.modules.auth.schemas import (RegisterRequest, TokenResponse,
+                                      UserResponse)
 
 _VERIFICATION_TOKEN_HOURS = 24
 

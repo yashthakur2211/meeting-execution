@@ -13,26 +13,16 @@ from app.core.exceptions import UnauthorizedError
 from app.core.security import decode_token
 from app.core.token_blocklist import is_jti_revoked, revoke_jti
 from app.modules.auth.dependencies import CurrentUser
-from app.modules.auth.schemas import (
-    LoginRequest,
-    LogoutRequest,
-    RefreshRequest,
-    RegisterRequest,
-    ResendVerificationRequest,
-    SocialLoginRequest,
-    TokenResponse,
-    UserResponse,
-)
-from app.modules.auth.service import (
-    authenticate_user,
-    create_token_pair,
-    create_verification_token,
-    get_or_create_social_user,
-    get_user_by_id,
-    get_user_by_email,
-    register_user,
-    verify_email_token,
-)
+from app.modules.auth.schemas import (LoginRequest, LogoutRequest,
+                                      RefreshRequest, RegisterRequest,
+                                      ResendVerificationRequest,
+                                      SocialLoginRequest, TokenResponse,
+                                      UserResponse)
+from app.modules.auth.service import (authenticate_user, create_token_pair,
+                                      create_verification_token,
+                                      get_or_create_social_user,
+                                      get_user_by_email, get_user_by_id,
+                                      register_user, verify_email_token)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
@@ -48,13 +38,10 @@ async def register(request: Request, payload: RegisterRequest, db: DbDep) -> dic
     Returns a plain message — no tokens are issued until the email is verified.
     """
     from app.config.settings import settings as _settings  # noqa: PLC0415
-    from app.integrations.email.client import (
-        email_client,
-        EmailMessage,
-    )  # noqa: PLC0415
-    from app.integrations.email.templates import (
-        render_verification_email,
-    )  # noqa: PLC0415
+    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
+                                               email_client)
+    from app.integrations.email.templates import \
+        render_verification_email  # noqa: PLC0415
 
     user = await register_user(db, payload)
     token_str = await create_verification_token(db, user.user_id)
@@ -86,13 +73,10 @@ async def resend_verification(
 ) -> dict:
     """Resend the verification email for an unverified account."""
     from app.config.settings import settings as _settings  # noqa: PLC0415
-    from app.integrations.email.client import (
-        email_client,
-        EmailMessage,
-    )  # noqa: PLC0415
-    from app.integrations.email.templates import (
-        render_verification_email,
-    )  # noqa: PLC0415
+    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
+                                               email_client)
+    from app.integrations.email.templates import \
+        render_verification_email  # noqa: PLC0415
 
     user = await get_user_by_email(db, payload.email)
     # Always return success — don't reveal whether the email is registered
@@ -203,6 +187,7 @@ async def social_login(
     returns a standard access + refresh token pair.
     """
     import httpx  # noqa: PLC0415
+
     from app.config.settings import settings as _settings  # noqa: PLC0415
     from app.core.logging import get_logger  # noqa: PLC0415
 

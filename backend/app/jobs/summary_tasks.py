@@ -12,9 +12,9 @@ import uuid
 
 from sqlalchemy import select
 
+import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 from app.common.enums import MeetingStatus
 from app.core.logging import get_logger
-import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 log = get_logger(__name__)
 
@@ -46,7 +46,8 @@ async def _do_generate_summary(meeting_id: str, summary_text: str = "") -> str:
             return meeting_id
 
         # Avoid duplicates on retry
-        from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+        from app.modules.summaries.models import \
+            MeetingSummary  # noqa: PLC0415
 
         existing = await db.execute(
             select(MeetingSummary).where(MeetingSummary.meeting_id == mid)

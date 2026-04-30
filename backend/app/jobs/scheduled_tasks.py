@@ -18,8 +18,8 @@ import contextlib
 from datetime import date, datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from app.core.logging import get_logger
 import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
+from app.core.logging import get_logger
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,9 +89,8 @@ async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     from app.common.enums import MeetingStatus  # noqa: PLC0415
     from app.config.constants import AUTO_PROCEED_HOURS  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
-    from app.modules.speakers.service import (
-        auto_proceed_with_generic_labels,
-    )  # noqa: PLC0415
+    from app.modules.speakers.service import \
+        auto_proceed_with_generic_labels  # noqa: PLC0415
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=AUTO_PROCEED_HOURS)
     proceeded = 0

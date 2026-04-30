@@ -6,7 +6,6 @@ import html
 from datetime import datetime
 from typing import Any
 
-
 # ── HTML Template ──────────────────────────────────────────────────────────────
 # Embedded as a string so no file I/O is needed.
 # Placeholders use {{KEY}} syntax — filled by fill_template() below.

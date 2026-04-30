@@ -107,10 +107,8 @@ class AzureBlobStorage:
                 f"Cannot parse blob name from URL: {blob_url}"
             ) from exc
 
-        from azure.storage.blob import (  # noqa: PLC0415
-            BlobSasPermissions,
-            generate_blob_sas,
-        )
+        from azure.storage.blob import (BlobSasPermissions,  # noqa: PLC0415
+                                        generate_blob_sas)
 
         try:
             client = self._get_client()

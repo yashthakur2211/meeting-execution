@@ -9,12 +9,14 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import TaskStatus
-from app.config.constants import CONFIDENCE_THRESHOLD, NEEDS_CONFIRMATION_THRESHOLD
+from app.config.constants import (CONFIDENCE_THRESHOLD,
+                                  NEEDS_CONFIRMATION_THRESHOLD)
 from app.config.settings import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.core.security import generate_secure_token
-from app.integrations.azure_openai.schemas import ExtractionResult, ExtractedTask
+from app.integrations.azure_openai.schemas import (ExtractedTask,
+                                                   ExtractionResult)
 from app.modules.tasks.models import SecureTaskToken, Task, TaskUpdate
 
 log = get_logger(__name__)
@@ -334,6 +336,7 @@ async def _auto_complete_meeting_if_done(
     Only transitions meetings that are in ACTIVE status.
     """
     from sqlalchemy import func  # noqa: PLC0415
+
     from app.common.enums import MeetingStatus  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
 

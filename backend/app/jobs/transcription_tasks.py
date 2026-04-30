@@ -11,9 +11,9 @@ import uuid
 
 from sqlalchemy import select
 
+import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 from app.common.enums import MeetingStatus
 from app.core.logging import get_logger
-import app.jobs._model_registry  # noqa: F401 — ensures all FK-referenced tables are in metadata
 
 log = get_logger(__name__)
 
@@ -21,10 +21,10 @@ log = get_logger(__name__)
 async def _do_transcribe(meeting_id: str) -> str:
     """Core async transcription logic."""
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.azure_speech.client import (
-        azure_speech_client,
-    )  # noqa: PLC0415
-    from app.integrations.storage.azure_blob import blob_storage  # noqa: PLC0415
+    from app.integrations.azure_speech.client import \
+        azure_speech_client  # noqa: PLC0415
+    from app.integrations.storage.azure_blob import \
+        blob_storage  # noqa: PLC0415
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.recordings.models import Recording  # noqa: PLC0415

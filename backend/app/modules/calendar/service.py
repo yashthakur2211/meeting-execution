@@ -22,12 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.settings import settings
 from app.core.encryption import decrypt_token, encrypt_token
-from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
-from app.modules.calendar.models import (
-    CalendarEvent,
-    CalendarParticipant,
-    ConnectedAccount,
-)
+from app.core.exceptions import (ForbiddenError, NotFoundError,
+                                 UnauthorizedError)
+from app.modules.calendar.models import (CalendarEvent, CalendarParticipant,
+                                         ConnectedAccount)
 
 log = structlog.get_logger(__name__)
 
@@ -70,9 +68,8 @@ def decode_oauth_state(state: str) -> uuid.UUID:
 
 
 async def _refresh_google(db: AsyncSession, account: ConnectedAccount) -> str:
-    from app.integrations.google_calendar.client import (
-        GoogleCalendarClient,
-    )  # noqa: PLC0415
+    from app.integrations.google_calendar.client import \
+        GoogleCalendarClient  # noqa: PLC0415
 
     client = GoogleCalendarClient(
         client_id=settings.GOOGLE_CLIENT_ID,
@@ -86,9 +83,8 @@ async def _refresh_google(db: AsyncSession, account: ConnectedAccount) -> str:
 
 
 async def _refresh_microsoft(db: AsyncSession, account: ConnectedAccount) -> str:
-    from app.integrations.microsoft_graph.client import (
-        MicrosoftGraphClient,
-    )  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import \
+        MicrosoftGraphClient  # noqa: PLC0415
 
     client = MicrosoftGraphClient(
         client_id=settings.MICROSOFT_CLIENT_ID,
@@ -378,9 +374,8 @@ async def sync_account(
 
     try:
         if account.provider == "google":
-            from app.integrations.google_calendar.client import (
-                GoogleCalendarClient,
-            )  # noqa: PLC0415
+            from app.integrations.google_calendar.client import \
+                GoogleCalendarClient  # noqa: PLC0415
 
             gc = GoogleCalendarClient(
                 settings.GOOGLE_CLIENT_ID,
@@ -392,9 +387,8 @@ async def sync_account(
             )
             normalizer = _normalize_google
         else:
-            from app.integrations.microsoft_graph.client import (
-                MicrosoftGraphClient,
-            )  # noqa: PLC0415
+            from app.integrations.microsoft_graph.client import \
+                MicrosoftGraphClient  # noqa: PLC0415
 
             mc = MicrosoftGraphClient(
                 settings.MICROSOFT_CLIENT_ID,
@@ -560,9 +554,9 @@ async def promote_event_to_meeting(
 
     Returns the new meeting_id so the caller can redirect to /meetings/:id.
     """
-    from app.modules.meetings.models import Meeting  # noqa: PLC0415
-    from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.common.enums import MeetingStatus, MeetingType  # noqa: PLC0415
+    from app.modules.attendance.models import Attendance  # noqa: PLC0415
+    from app.modules.meetings.models import Meeting  # noqa: PLC0415
 
     if event.linked_meeting_id:
         return event.linked_meeting_id

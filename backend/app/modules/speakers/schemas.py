@@ -7,7 +7,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-
 # ── Unmapped speaker info (returned to frontend for the mapping modal) ─────────
 
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import (Boolean, Date, DateTime, ForeignKey, Numeric, String,
+                        Text)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base

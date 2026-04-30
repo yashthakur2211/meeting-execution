@@ -7,7 +7,8 @@ Azure returns one ``SpeechRecognitionResult`` per utterance. This module:
 """
 
 from app.core.logging import get_logger
-from app.integrations.azure_speech.schemas import DiarizedSegment, TranscriptionResult
+from app.integrations.azure_speech.schemas import (DiarizedSegment,
+                                                   TranscriptionResult)
 
 log = get_logger(__name__)
 

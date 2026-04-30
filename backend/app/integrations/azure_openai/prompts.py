@@ -11,7 +11,6 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass
 
-
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 # Approximate token budget for the transcript body per request.

@@ -17,7 +17,6 @@ import re
 
 from app.integrations.azure_speech.schemas import DiarizedSegment
 
-
 # ── Shared constants ───────────────────────────────────────────────────────────
 
 _TXT_SPEAKER_PATTERNS = [
@@ -501,6 +500,7 @@ def parse_docx(content_bytes: bytes) -> list[DiarizedSegment]:
     prefix patterns as .txt.  Timestamps are synthetic.
     """
     import io  # noqa: PLC0415
+
     from docx import Document  # noqa: PLC0415
     from docx.table import Table  # noqa: PLC0415
     from docx.text.paragraph import Paragraph  # noqa: PLC0415
@@ -540,6 +540,7 @@ def parse_pdf(content_bytes: bytes) -> list[DiarizedSegment]:
     from the same prefix patterns as .txt.  Timestamps are synthetic.
     """
     import io  # noqa: PLC0415
+
     from pypdf import PdfReader  # noqa: PLC0415
 
     reader = PdfReader(io.BytesIO(content_bytes))

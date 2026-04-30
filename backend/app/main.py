@@ -89,30 +89,34 @@ def create_app() -> FastAPI:
 
     # ── Routers ────────────────────────────────────────────────────────────
     from app.modules.auth.router import router as auth_router  # noqa: PLC0415
-    from app.modules.users.router import router as users_router  # noqa: PLC0415
+    from app.modules.users.router import \
+        router as users_router  # noqa: PLC0415
 
     app.include_router(auth_router)
     app.include_router(users_router)
 
-    from app.modules.meetings.router import router as meetings_router  # noqa: PLC0415
+    from app.modules.meetings.router import \
+        router as meetings_router  # noqa: PLC0415
 
     app.include_router(meetings_router)
 
-    from app.modules.transcripts.router import (
-        router as transcripts_router,
-    )  # noqa: PLC0415
+    from app.modules.transcripts.router import \
+        router as transcripts_router  # noqa: PLC0415
 
     app.include_router(transcripts_router)
 
-    from app.modules.tasks.router import router as tasks_router  # noqa: PLC0415
+    from app.modules.tasks.router import \
+        router as tasks_router  # noqa: PLC0415
 
     app.include_router(tasks_router)
 
-    from app.modules.speakers.router import router as speakers_router  # noqa: PLC0415
+    from app.modules.speakers.router import \
+        router as speakers_router  # noqa: PLC0415
 
     app.include_router(speakers_router)
 
-    from app.modules.calendar.router import router as calendar_router  # noqa: PLC0415
+    from app.modules.calendar.router import \
+        router as calendar_router  # noqa: PLC0415
 
     app.include_router(calendar_router)
 

@@ -9,17 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser, OrganizerUser
 from app.modules.auth.schemas import UserResponse
-from app.modules.users.schemas import (
-    UpdateProfileRequest,
-    UpdateRoleRequest,
-    UserPublicResponse,
-)
-from app.modules.users.service import (
-    deactivate_user,
-    get_user_or_404,
-    update_profile,
-    update_role,
-)
+from app.modules.users.schemas import (UpdateProfileRequest, UpdateRoleRequest,
+                                       UserPublicResponse)
+from app.modules.users.service import (deactivate_user, get_user_or_404,
+                                       update_profile, update_role)
 
 router = APIRouter(prefix="/users", tags=["users"])
 

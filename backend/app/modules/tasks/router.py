@@ -3,7 +3,8 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
+from fastapi import (APIRouter, Body, Depends, HTTPException, Query, Request,
+                     status)
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,16 +14,12 @@ from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.tasks import service
-from app.modules.tasks.schemas import (
-    SecureTokenStatusUpdate,
-    TaskApproveAllRequest,
-    TaskApproveAllResponse,
-    TaskListResponse,
-    TaskResponse,
-    TaskUpdateRequest,
-    TaskUpdateResponse,
-    TokenValidationResponse,
-)
+from app.modules.tasks.schemas import (SecureTokenStatusUpdate,
+                                       TaskApproveAllRequest,
+                                       TaskApproveAllResponse,
+                                       TaskListResponse, TaskResponse,
+                                       TaskUpdateRequest, TaskUpdateResponse,
+                                       TokenValidationResponse)
 
 router = APIRouter(tags=["tasks"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
@@ -101,8 +98,9 @@ async def validate_task_token(
     """
     from datetime import datetime, timezone  # noqa: PLC0415
 
-    from app.modules.tasks.models import SecureTaskToken  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
+
+    from app.modules.tasks.models import SecureTaskToken  # noqa: PLC0415
 
     result = await db.execute(
         select(SecureTaskToken).where(SecureTaskToken.token == token)
@@ -166,7 +164,8 @@ async def apply_task_token_update(
 
     # Fire-and-forget notification when proof is submitted for review
     if body.status == "done_pending_review":
-        from app.jobs.email_tasks import notify_proof_submitted  # noqa: PLC0415
+        from app.jobs.email_tasks import \
+            notify_proof_submitted  # noqa: PLC0415
 
         notify_proof_submitted.delay(str(task.task_id))
 

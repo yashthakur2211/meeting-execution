@@ -32,8 +32,10 @@ def sync_user_calendars(self, user_id_str: str) -> dict:  # type: ignore[overrid
 
     async def _run() -> dict:
         from sqlalchemy.ext.asyncio import AsyncSession  # noqa: PLC0415
+
         from app.core.database import engine  # noqa: PLC0415
-        from app.modules.calendar.service import sync_all_for_user  # noqa: PLC0415
+        from app.modules.calendar.service import \
+            sync_all_for_user  # noqa: PLC0415
 
         async with AsyncSession(engine, expire_on_commit=False) as db:
             async with db.begin():
@@ -60,8 +62,10 @@ def sync_all_calendars_beat() -> dict:
     async def _get_user_ids() -> list[str]:
         from sqlalchemy import select  # noqa: PLC0415
         from sqlalchemy.ext.asyncio import AsyncSession  # noqa: PLC0415
+
         from app.core.database import engine  # noqa: PLC0415
-        from app.modules.calendar.models import ConnectedAccount  # noqa: PLC0415
+        from app.modules.calendar.models import \
+            ConnectedAccount  # noqa: PLC0415
 
         async with AsyncSession(engine, expire_on_commit=False) as db:
             result = await db.execute(

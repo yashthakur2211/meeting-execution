@@ -9,16 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
-from app.modules.transcripts.schemas import (
-    FormattedTranscriptResponse,
-    TranscriptListResponse,
-    TranscriptSegmentResponse,
-)
-from app.modules.transcripts.service import (
-    get_formatted_transcript,
-    get_segments,
-    get_unique_speakers,
-)
+from app.modules.transcripts.schemas import (FormattedTranscriptResponse,
+                                             TranscriptListResponse,
+                                             TranscriptSegmentResponse)
+from app.modules.transcripts.service import (get_formatted_transcript,
+                                             get_segments, get_unique_speakers)
 
 router = APIRouter(prefix="/meetings", tags=["transcripts"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
@@ -47,6 +42,7 @@ async def list_transcript_segments(
 
     # Load speaker mappings to resolve labels → emails in the response
     from sqlalchemy import select  # noqa: PLC0415
+
     from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
 
     mapping_rows = await db.execute(
@@ -95,6 +91,7 @@ async def get_full_transcript(
 
     # Load speaker mapping if available
     from sqlalchemy import select  # noqa: PLC0415
+
     from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
 
     mapping_rows = await db.execute(
