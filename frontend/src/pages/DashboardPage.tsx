@@ -150,11 +150,11 @@ function StatCard({
 function DonutChart({ completed, total }: { completed: number; total: number }) {
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0
   return (
-    <div style={{ position: 'relative', width: 92, height: 92, flexShrink: 0 }}>
-      <PieChart width={92} height={92}>
+    <div style={{ position: 'relative', width: 72, height: 72, flexShrink: 0 }}>
+      <PieChart width={72} height={72}>
         <Pie
           data={[{ value: pct }, { value: Math.max(0, 100 - pct) }]}
-          cx={46} cy={46} innerRadius={33} outerRadius={44}
+          cx={36} cy={36} innerRadius={25} outerRadius={34}
           startAngle={90} endAngle={-270} dataKey="value" stroke="none"
           animationBegin={0} animationDuration={900}
         >
@@ -166,8 +166,8 @@ function DonutChart({ completed, total }: { completed: number; total: number }) 
         position: 'absolute', inset: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
       }}>
-        <span style={{ fontSize: 17, fontWeight: 800, color: '#0c1a2e', lineHeight: 1 }}>{pct}</span>
-        <span style={{ fontSize: 9, color: '#64748b', fontWeight: 600, marginTop: 1 }}>%</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: '#0c1a2e', lineHeight: 1 }}>{pct}</span>
+        <span style={{ fontSize: 8, color: '#64748b', fontWeight: 600, marginTop: 1 }}>%</span>
       </div>
     </div>
   )

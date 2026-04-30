@@ -4,12 +4,14 @@ import { useRef, useState, useEffect } from 'react'
 import {
   Zap, ArrowRight, Check, ChevronDown, Menu, X,
   Brain, FileText, Users, Bell, BarChart3, Shield,
-  Star, Quote, Lock, Award, Globe, Server,
+  Star, Lock, Award, Globe, Server,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { GlowyWavesHero } from '@/components/ui/glowy-waves-hero'
+import { HolographicCard } from '@/components/ui/holographic-card'
+import { TrustedByScroll } from '@/components/ui/trusted-by-scroll'
 
-// ── Custom social SVGs ───────────────────────────────────────────────────────
+// ── Social SVGs ──────────────────────────────────────────────────────────────
 function GithubIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
@@ -54,16 +56,17 @@ function AnimatedNumber({ target, suffix = '' }: { target: number; suffix?: stri
   return <span ref={ref}>{inView ? current.toLocaleString() : 0}{suffix}</span>
 }
 
-// ── Section header ───────────────────────────────────────────────────────────
+// ── Section header — matches the hero badge exactly ──────────────────────────
 function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
-    <div className="mb-16 text-center">
-      <motion.p
-        initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-        className="mb-3 text-xs font-semibold uppercase tracking-widest text-brand-600"
+    <div className="mb-16 flex flex-col items-center text-center gap-4">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+        className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-brand-600"
       >
+        <Zap size={11} />
         {eyebrow}
-      </motion.p>
+      </motion.div>
       <motion.h2
         initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
         transition={{ delay: 0.1 }}
@@ -75,46 +78,41 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   )
 }
 
-// ── Light card ───────────────────────────────────────────────────────────────
-const CARD = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
-
 // ── Data ─────────────────────────────────────────────────────────────────────
-const TRUSTED_BY = ['Stripe', 'Vercel', 'Linear', 'Notion', 'Figma', 'Atlassian']
-
 const FEATURES = [
-  { icon: Brain,    title: 'AI Transcript Analysis',  desc: 'Whisper-powered STT with speaker diarization. Every word captured, every speaker identified.', accent: 'text-brand-600',   glow: 'bg-brand-50'    },
-  { icon: FileText, title: 'Smart Task Extraction',   desc: 'GPT-4 scans your transcript and surfaces action items, owners, and deadlines automatically.',  accent: 'text-purple-600', glow: 'bg-purple-50'  },
-  { icon: Users,    title: 'Team Assignment',         desc: 'Drag-and-drop task assignment with real-time sync. Everyone knows what they own.',              accent: 'text-emerald-600',glow: 'bg-emerald-50' },
-  { icon: Bell,     title: 'Automated Notifications', desc: 'Personalized email summaries sent to every assignee the moment tasks are approved.',           accent: 'text-amber-600',  glow: 'bg-amber-50'   },
-  { icon: BarChart3,title: 'Execution Analytics',    desc: 'Track completion rates, identify bottlenecks, and prove meeting ROI with rich dashboards.',     accent: 'text-sky-600',    glow: 'bg-sky-50'     },
-  { icon: Shield,   title: 'Enterprise Security',    desc: 'SOC 2 compliant. Encrypted at rest and in transit. GDPR ready. SSO supported.',                 accent: 'text-rose-600',   glow: 'bg-rose-50'    },
+  { icon: Brain,     title: 'AI Transcript Analysis',  desc: 'Whisper-powered STT with speaker diarization. Every word captured, every speaker identified.'  },
+  { icon: FileText,  title: 'Smart Task Extraction',   desc: 'GPT-4 scans your transcript and surfaces action items, owners, and deadlines automatically.'   },
+  { icon: Users,     title: 'Team Assignment',         desc: 'Drag-and-drop task assignment with real-time sync. Everyone knows what they own.'               },
+  { icon: Bell,      title: 'Automated Notifications', desc: 'Personalized email summaries sent to every assignee the moment tasks are approved.'            },
+  { icon: BarChart3, title: 'Execution Analytics',     desc: 'Track completion rates, identify bottlenecks, and prove meeting ROI with rich dashboards.'      },
+  { icon: Shield,    title: 'Enterprise Security',     desc: 'SOC 2 compliant. Encrypted at rest and in transit. GDPR ready. SSO supported.'                 },
 ]
 
 const TESTIMONIALS = [
-  { quote: 'MeetExec cut our post-meeting admin time by 80%. Tasks show up before people even leave the room.', name: 'Sarah Chen',  role: 'CTO, Meridian Labs',     avatar: 'SC', color: 'from-brand-500 to-brand-600'       },
-  { quote: "Went from 'who was supposed to do that?' to zero dropped balls in two weeks. Scary accurate AI.",   name: 'Marcus Reid', role: 'Founder & CEO, Buildforge', avatar: 'MR', color: 'from-purple-500 to-purple-600' },
-  { quote: 'Finally a tool built for people who actually run things. Clean, fast, no fluff.',                   name: 'Priya Nair',  role: 'VP Engineering, Synapse AI', avatar: 'PN', color: 'from-emerald-500 to-emerald-600'},
+  { quote: 'MeetExec cut our post-meeting admin time by 80%. Tasks show up before people even leave the room.', name: 'Sarah Chen',  role: 'CTO, Meridian Labs',       avatar: 'SC', gradient: 'from-brand-500 to-cyan-500'    },
+  { quote: "Went from 'who was supposed to do that?' to zero dropped balls in two weeks. Scary accurate AI.",   name: 'Marcus Reid', role: 'Founder & CEO, Buildforge', avatar: 'MR', gradient: 'from-cyan-500 to-brand-600'   },
+  { quote: 'Finally a tool built for people who actually run things. Clean, fast, no fluff.',                   name: 'Priya Nair',  role: 'VP Engineering, Synapse AI', avatar: 'PN', gradient: 'from-brand-600 to-sky-400'   },
 ]
 
 const PLANS = [
-  { name: 'Starter',      monthly: 0,   annual: 0,   desc: 'Perfect for small teams.',          cta: 'Start for free',   highlighted: false, features: ['5 meetings / month', 'AI transcript (30 min)', 'Task extraction', 'Email notifications', '2 team members'] },
-  { name: 'Professional', monthly: 49,  annual: 39,  desc: 'For teams that run on execution.',   cta: 'Start free trial', highlighted: true,  features: ['Unlimited meetings', 'AI transcript (4 hr limit)', 'Smart task extraction', 'Priority support', '25 members', 'Analytics dashboard', 'Custom integrations'] },
-  { name: 'Enterprise',   monthly: 149, annual: 119, desc: 'Max control for large orgs.',        cta: 'Contact sales',    highlighted: false, features: ['Unlimited everything', 'SAML SSO', 'Audit logs', 'Dedicated CSM', 'Custom SLA', 'On-prem option', 'API access'] },
+  { name: 'Starter',      monthly: 0,   annual: 0,   desc: 'Perfect for small teams.',         cta: 'Start for free',   highlighted: false, features: ['5 meetings / month', 'AI transcript (30 min)', 'Task extraction', 'Email notifications', '2 team members'] },
+  { name: 'Professional', monthly: 49,  annual: 39,  desc: 'For teams that run on execution.',  cta: 'Start free trial', highlighted: true,  features: ['Unlimited meetings', 'AI transcript (4 hr limit)', 'Smart task extraction', 'Priority support', '25 members', 'Analytics dashboard', 'Custom integrations'] },
+  { name: 'Enterprise',   monthly: 149, annual: 119, desc: 'Max control for large orgs.',       cta: 'Contact sales',    highlighted: false, features: ['Unlimited everything', 'SAML SSO', 'Audit logs', 'Dedicated CSM', 'Custom SLA', 'On-prem option', 'API access'] },
 ]
 
 const TRUST_BADGES = [
-  { icon: Shield, label: 'SOC 2 Type II',         sub: 'Certified'         },
-  { icon: Lock,   label: 'End-to-End Encrypted',  sub: 'AES-256'           },
-  { icon: Globe,  label: 'GDPR Compliant',         sub: 'EU Data Residency' },
-  { icon: Server, label: '99.9% Uptime SLA',       sub: 'Enterprise Grade'  },
-  { icon: Award,  label: 'ISO 27001',              sub: 'In Progress'       },
+  { icon: Shield, label: 'SOC 2 Type II',        sub: 'Certified'         },
+  { icon: Lock,   label: 'End-to-End Encrypted', sub: 'AES-256'           },
+  { icon: Globe,  label: 'GDPR Compliant',        sub: 'EU Data Residency' },
+  { icon: Server, label: '99.9% Uptime SLA',      sub: 'Enterprise Grade'  },
+  { icon: Award,  label: 'ISO 27001',             sub: 'In Progress'       },
 ]
 
 const NAV_LINKS = [
-  { label: 'Features',     href: '#features'      },
-  { label: 'How it works', href: '#how-it-works'  },
-  { label: 'Pricing',      href: '#pricing'       },
-  { label: 'Testimonials', href: '#testimonials'  },
+  { label: 'Features',     href: '#features'     },
+  { label: 'How it works', href: '#how-it-works' },
+  { label: 'Pricing',      href: '#pricing'      },
+  { label: 'Testimonials', href: '#testimonials' },
 ]
 
 // ── Main component ───────────────────────────────────────────────────────────
@@ -135,19 +133,18 @@ export function LandingPage() {
   const toSecondary = () => navigate(isAuthenticated ? '/dashboard' : '/login')
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen bg-app-bg text-slate-900 overflow-x-hidden">
 
-      {/* ── Navbar ────────────────────────────────────────────────────────── */}
+      {/* ── Navbar ─────────────────────────────────────────────────────────── */}
       <motion.header
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4 }}
         className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-          scrolled ? 'border-b border-slate-200 bg-white/90 backdrop-blur-xl shadow-sm' : ''
+          scrolled ? 'border-b border-slate-200/80 bg-app-bg/90 backdrop-blur-xl shadow-sm' : ''
         }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 shadow-glow-sm">
               <Zap size={16} className="text-white" />
@@ -155,7 +152,6 @@ export function LandingPage() {
             <span className="text-sm font-bold tracking-tight text-slate-900">MeetExec</span>
           </Link>
 
-          {/* Desktop nav */}
           <nav className="hidden items-center gap-6 md:flex">
             {NAV_LINKS.map((l) => (
               <a key={l.label} href={l.href} className="text-sm text-slate-500 transition-colors hover:text-slate-900">
@@ -164,7 +160,6 @@ export function LandingPage() {
             ))}
           </nav>
 
-          {/* CTA */}
           <div className="hidden items-center gap-3 md:flex">
             <button onClick={toSecondary} className="text-sm text-slate-500 transition-colors hover:text-slate-900">
               {isAuthenticated ? 'Dashboard' : 'Sign in'}
@@ -178,7 +173,6 @@ export function LandingPage() {
             </button>
           </div>
 
-          {/* Mobile hamburger */}
           <button className="text-slate-500 md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -188,7 +182,7 @@ export function LandingPage() {
           {mobileOpen && (
             <motion.div
               initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden border-b border-slate-200 bg-white/95 backdrop-blur-xl md:hidden"
+              className="overflow-hidden border-b border-slate-200 bg-app-bg/95 backdrop-blur-xl md:hidden"
             >
               <div className="flex flex-col gap-4 px-6 py-5">
                 {NAV_LINKS.map((l) => (
@@ -206,67 +200,61 @@ export function LandingPage() {
         </AnimatePresence>
       </motion.header>
 
-      {/* ── Hero (GlowyWaves) ──────────────────────────────────────────────── */}
+      {/* ── Hero ───────────────────────────────────────────────────────────── */}
       <GlowyWavesHero onPrimary={toPrimary} onSecondary={() => {}} isAuthenticated={isAuthenticated} />
 
       {/* Scroll hint */}
-      <div className="relative -mt-12 flex justify-center pb-4">
+      <div className="flex justify-center py-6">
         <ChevronDown size={20} className="animate-bounce text-slate-300" />
       </div>
 
-      {/* ── Social Proof Bar ──────────────────────────────────────────────── */}
-      <section className="border-y border-slate-200 bg-slate-50 py-10">
-        <div className="mx-auto max-w-5xl px-6">
-          <p className="mb-7 text-center text-xs font-semibold uppercase tracking-widest text-slate-400">
-            Trusted by teams at
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
-            {TRUSTED_BY.map((co) => (
-              <span key={co} className="text-sm font-bold tracking-wide text-slate-300 transition-colors hover:text-slate-500">
-                {co}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* ── Trusted by ─────────────────────────────────────────────────────── */}
+      <TrustedByScroll heading="Trusted by teams at" />
 
-      {/* ── How It Works ──────────────────────────────────────────────────── */}
-      <section id="how-it-works" className="py-28 bg-white">
+      {/* ── How It Works ───────────────────────────────────────────────────── */}
+      <section id="how-it-works" className="py-24">
         <div className="mx-auto max-w-6xl px-6">
           <SectionHeader eyebrow="How it works" title="From recording to results in minutes" />
 
-          <div className="relative grid gap-6 md:grid-cols-3">
-            <div className="pointer-events-none absolute top-10 hidden h-px w-full md:block"
-              style={{ background: 'linear-gradient(90deg, transparent, rgba(37,99,235,0.15), transparent)' }} />
-
+          <div className="grid gap-5 md:grid-cols-3">
             {[
-              { step: '01', title: 'Upload your recording',   desc: 'Drop an MP3, MP4, or WAV. We handle multi-speaker audio with no length limit.', ring: 'ring-brand-200',   bg: 'bg-brand-600',   num: 'text-white'   },
-              { step: '02', title: 'AI does the heavy lifting', desc: 'Whisper transcribes. GPT-4 extracts tasks, decisions, and risks with confidence scores.', ring: 'ring-purple-200', bg: 'bg-purple-600', num: 'text-white'   },
-              { step: '03', title: 'Review, assign, send',    desc: 'Approve tasks, assign owners, and send personalized email summaries in one click.',  ring: 'ring-emerald-200',bg: 'bg-emerald-600',num: 'text-white'   },
+              { step: '01', title: 'Upload your recording',    desc: 'Drop an MP3, MP4, or WAV. We handle multi-speaker audio with no length limit.' },
+              { step: '02', title: 'AI does the heavy lifting', desc: 'Whisper transcribes. GPT-4 extracts tasks, decisions, and risks with confidence scores.' },
+              { step: '03', title: 'Review, assign, send',     desc: 'Approve tasks, assign owners, and send personalized email summaries in one click.' },
             ].map((item, i) => (
               <motion.div
                 key={item.step}
                 initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                 transition={{ delay: i * 0.12 }}
-                className={`relative ${CARD} p-8 ring-1 ${item.ring}`}
+                className="relative"
               >
-                <div className={`mb-5 flex h-10 w-10 items-center justify-center rounded-xl ${item.bg}`}>
-                  <span className={`text-sm font-extrabold ${item.num}`}>{item.step}</span>
-                </div>
-                <h3 className="mb-2 text-lg font-bold text-slate-900">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-500">{item.desc}</p>
+                <HolographicCard className="p-8 h-full">
+                  {/* Step number with subtle cyan ring */}
+                  <div className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-brand-600 shadow-[0_4px_14px_rgba(6,182,212,0.35)]">
+                    <span className="text-sm font-extrabold text-white">{item.step}</span>
+                  </div>
+                  <h3 className="mb-2 text-lg font-bold text-slate-900">{item.title}</h3>
+                  <p className="text-sm leading-relaxed text-slate-500">{item.desc}</p>
+                </HolographicCard>
+                {/* Connector dot */}
+                {i < 2 && (
+                  <div className="pointer-events-none absolute -right-3 top-10 z-20 hidden h-1.5 w-1.5 rounded-full bg-cyan-300 md:block" />
+                )}
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── Features Grid ─────────────────────────────────────────────────── */}
-      <section id="features" className="py-28 bg-slate-50">
+      {/* ── Features ───────────────────────────────────────────────────────── */}
+      <section id="features" className="py-24">
         <div className="mx-auto max-w-6xl px-6">
+          {/* Subtle radial glow behind this section */}
+          <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 h-96 w-96 rounded-full bg-brand-600/4 blur-[100px]" />
+
           <SectionHeader eyebrow="Features" title="Everything you need to execute" />
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => {
               const Icon = f.icon
               return (
@@ -274,13 +262,15 @@ export function LandingPage() {
                   key={f.title}
                   initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                   transition={{ delay: i * 0.07 }}
-                  className={`group ${CARD} p-6 transition-all hover:border-slate-300 hover:shadow-md`}
                 >
-                  <div className={`mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl ${f.glow}`}>
-                    <Icon size={22} className={f.accent} />
-                  </div>
-                  <h3 className="mb-2 text-base font-bold text-slate-900">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-slate-500">{f.desc}</p>
+                  <HolographicCard className="p-6 h-full">
+                    {/* Icon container with cyan-tinted background */}
+                    <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-50 to-cyan-50 border border-cyan-100/80 shadow-[0_2px_8px_rgba(6,182,212,0.1)]">
+                      <Icon size={20} className="text-cyan-600" />
+                    </div>
+                    <h3 className="mb-2 text-base font-bold text-slate-900">{f.title}</h3>
+                    <p className="text-sm leading-relaxed text-slate-500">{f.desc}</p>
+                  </HolographicCard>
                 </motion.div>
               )
             })}
@@ -288,26 +278,51 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── Testimonials ──────────────────────────────────────────────────── */}
-      <section id="testimonials" className="py-28 bg-white">
+      {/* ── Stats ──────────────────────────────────────────────────────────── */}
+      <section className="py-16">
+        <div className="mx-auto max-w-4xl px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+            className="grid grid-cols-2 gap-6 rounded-2xl border border-slate-200/80 bg-white/60 backdrop-blur-sm p-8 md:grid-cols-4"
+          >
+            {[
+              { label: 'Action items captured', value: 2400000, suffix: '+' },
+              { label: 'Hours saved / month',   value: 18000,   suffix: '+' },
+              { label: 'Enterprise customers',  value: 340,     suffix: ''  },
+              { label: 'Task completion rate',  value: 94,      suffix: '%' },
+            ].map((stat) => (
+              <div key={stat.label} className="text-center">
+                <p className="text-3xl font-extrabold text-slate-900">
+                  <AnimatedNumber target={stat.value} suffix={stat.suffix} />
+                </p>
+                <p className="mt-1 text-xs uppercase tracking-[0.15em] text-slate-400">{stat.label}</p>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── Testimonials ───────────────────────────────────────────────────── */}
+      <section id="testimonials" className="py-24">
         <div className="mx-auto max-w-6xl px-6">
           <SectionHeader eyebrow="Testimonials" title="Loved by leaders who execute" />
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-3">
             {TESTIMONIALS.map((t, i) => (
               <motion.div
                 key={t.name}
                 initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className={`${CARD} p-6`}
+                className="rounded-2xl border border-slate-200/80 bg-white/60 backdrop-blur-sm p-6 transition-all hover:border-brand-200 hover:bg-white"
               >
-                <div className="mb-1 flex gap-0.5">
-                  {Array.from({ length: 5 }).map((_, j) => <Star key={j} size={13} className="fill-amber-400 text-amber-400" />)}
+                <div className="mb-3 flex gap-0.5">
+                  {Array.from({ length: 5 }).map((_, j) => (
+                    <Star key={j} size={13} className="fill-amber-400 text-amber-400" />
+                  ))}
                 </div>
-                <Quote size={20} className="mb-3 mt-2 text-slate-200" />
-                <p className="mb-5 text-sm leading-relaxed text-slate-600">"{t.quote}"</p>
+                <p className="mb-6 text-sm leading-relaxed text-slate-600">"{t.quote}"</p>
                 <div className="flex items-center gap-3">
-                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${t.color} text-xs font-bold text-white`}>
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${t.gradient} text-xs font-bold text-white`}>
                     {t.avatar}
                   </div>
                   <div>
@@ -321,32 +336,41 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── Pricing ───────────────────────────────────────────────────────── */}
-      <section id="pricing" className="py-28 bg-slate-50">
+      {/* ── Pricing ────────────────────────────────────────────────────────── */}
+      <section id="pricing" className="py-24">
         <div className="mx-auto max-w-6xl px-6">
           <SectionHeader eyebrow="Pricing" title="Simple, transparent pricing" />
 
-          {/* Toggle */}
-          <div className="mb-12 flex justify-center">
-            <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-              <button onClick={() => setAnnual(false)} className={`rounded-full px-5 py-1.5 text-sm font-medium transition-all ${!annual ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-900'}`}>Monthly</button>
-              <button onClick={() => setAnnual(true)}  className={`flex items-center gap-2 rounded-full px-5 py-1.5 text-sm font-medium transition-all ${annual ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+          <div className="mb-10 flex justify-center">
+            <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 backdrop-blur-sm p-1">
+              <button
+                onClick={() => setAnnual(false)}
+                className={`rounded-full px-5 py-1.5 text-sm font-medium transition-all ${!annual ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-900'}`}
+              >
+                Monthly
+              </button>
+              <button
+                onClick={() => setAnnual(true)}
+                className={`flex items-center gap-2 rounded-full px-5 py-1.5 text-sm font-medium transition-all ${annual ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-900'}`}
+              >
                 Annual
-                <span className={`rounded-full px-1.5 py-0.5 text-xs ${annual ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'}`}>-20%</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${annual ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-600'}`}>
+                  -20%
+                </span>
               </button>
             </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-3">
             {PLANS.map((plan, i) => (
               <motion.div
                 key={plan.name}
                 initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className={`relative rounded-2xl border p-8 ${
+                className={`relative rounded-2xl border p-8 transition-all ${
                   plan.highlighted
-                    ? 'border-brand-300 bg-white shadow-[0_0_48px_rgba(37,99,235,0.08)] ring-1 ring-brand-200'
-                    : 'border-slate-200 bg-white shadow-sm'
+                    ? 'border-brand-200 bg-white shadow-glow-sm ring-1 ring-brand-100'
+                    : 'border-slate-200/80 bg-white/60 backdrop-blur-sm hover:border-slate-300 hover:bg-white'
                 }`}
               >
                 {plan.highlighted && (
@@ -354,7 +378,7 @@ export function LandingPage() {
                     Most popular
                   </div>
                 )}
-                <p className="mb-1 text-sm font-semibold text-slate-500">{plan.name}</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">{plan.name}</p>
                 <div className="mb-2 flex items-end gap-1">
                   <span className="text-4xl font-extrabold text-slate-900">${annual ? plan.annual : plan.monthly}</span>
                   <span className="mb-1.5 text-sm text-slate-400">/mo</span>
@@ -365,7 +389,7 @@ export function LandingPage() {
                   className={`mb-7 w-full rounded-full py-2.5 text-sm font-bold transition-all ${
                     plan.highlighted
                       ? 'bg-brand-600 text-white hover:bg-brand-700 hover:shadow-glow-sm'
-                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-brand-200 hover:text-brand-600'
                   }`}
                 >
                   {plan.cta}
@@ -373,7 +397,7 @@ export function LandingPage() {
                 <ul className="space-y-2.5">
                   {plan.features.map((feat) => (
                     <li key={feat} className="flex items-center gap-2.5 text-sm text-slate-500">
-                      <Check size={14} className="shrink-0 text-brand-500" />
+                      <Check size={13} className="shrink-0 text-brand-500" />
                       {feat}
                     </li>
                   ))}
@@ -384,13 +408,13 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── Trust Signals ─────────────────────────────────────────────────── */}
-      <section className="border-y border-slate-200 bg-white py-16">
+      {/* ── Trust signals ──────────────────────────────────────────────────── */}
+      <section className="py-16">
         <div className="mx-auto max-w-5xl px-6">
-          <p className="mb-10 text-center text-xs font-semibold uppercase tracking-widest text-slate-400">
+          <p className="mb-8 text-center text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
             Enterprise-grade security you can count on
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             {TRUST_BADGES.map((badge, i) => {
               const Icon = badge.icon
               return (
@@ -398,9 +422,9 @@ export function LandingPage() {
                   key={badge.label}
                   initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                   transition={{ delay: i * 0.07 }}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3.5"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/60 backdrop-blur-sm px-5 py-3.5 transition-all hover:border-brand-200 hover:bg-white"
                 >
-                  <Icon size={18} className="shrink-0 text-brand-500" />
+                  <Icon size={16} className="shrink-0 text-brand-500" />
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{badge.label}</p>
                     <p className="text-xs text-slate-400">{badge.sub}</p>
@@ -412,42 +436,24 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── Stats bar ─────────────────────────────────────────────────────── */}
-      <section className="py-16 bg-slate-50">
-        <div className="mx-auto max-w-4xl px-6">
-          <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
-            {[
-              { label: 'Action items captured', value: 2400000, suffix: '+' },
-              { label: 'Hours saved / month',   value: 18000,   suffix: '+' },
-              { label: 'Enterprise customers',  value: 340,     suffix: ''  },
-              { label: 'Task completion rate',  value: 94,      suffix: '%' },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center">
-                <p className="text-3xl font-extrabold text-slate-900">
-                  <AnimatedNumber target={stat.value} suffix={stat.suffix} />
-                </p>
-                <p className="mt-1 text-xs text-slate-400">{stat.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Final CTA Banner ──────────────────────────────────────────────── */}
-      <section className="py-24 bg-white">
+      {/* ── Final CTA ──────────────────────────────────────────────────────── */}
+      <section className="py-24">
         <div className="mx-auto max-w-4xl px-6">
           <motion.div
             initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-            className="relative overflow-hidden rounded-3xl border border-brand-200 bg-gradient-to-br from-slate-50 to-blue-50 p-14 text-center"
+            className="relative overflow-hidden rounded-3xl border border-brand-200/60 bg-white/60 backdrop-blur-sm p-14 text-center"
           >
-            {/* Glow layers */}
-            <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 50% at 50% 0%, rgba(37,99,235,0.06) 0%, transparent 70%)' }} />
-            <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 50% 60% at 80% 100%, rgba(124,58,237,0.04) 0%, transparent 70%)' }} />
+            {/* Radial glow — no waves */}
+            <div className="pointer-events-none absolute inset-0 rounded-3xl"
+              style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(37,99,235,0.07) 0%, transparent 70%)' }} />
+            <div className="pointer-events-none absolute inset-0 rounded-3xl"
+              style={{ background: 'radial-gradient(ellipse 50% 60% at 80% 100%, rgba(6,182,212,0.05) 0%, transparent 70%)' }} />
 
-            <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              className="relative mb-3 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-brand-600"
+            <motion.div
+              initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+              className="relative mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-brand-600"
             >
-              <Zap size={12} /> Ready to execute?
+              <Zap size={11} /> Ready to execute?
             </motion.div>
 
             <h2 className="relative mb-4 text-4xl font-extrabold tracking-tight text-slate-900 lg:text-5xl">
@@ -461,21 +467,20 @@ export function LandingPage() {
             </p>
             <button
               onClick={toPrimary}
-              className="relative inline-flex items-center gap-2 rounded-full bg-brand-600 px-10 py-4 text-base font-bold text-white transition-all hover:bg-brand-700 hover:shadow-[0_0_40px_rgba(37,99,235,0.3)]"
+              className="relative inline-flex items-center gap-2 rounded-full bg-brand-600 px-10 py-4 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all hover:bg-brand-700 hover:shadow-[0_0_40px_rgba(37,99,235,0.3)] active:scale-[0.98]"
             >
               {isAuthenticated ? 'Go to Dashboard' : 'Get started free'}
-              <ArrowRight size={18} />
+              <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
             </button>
             <p className="relative mt-4 text-xs text-slate-400">No credit card · 14-day trial · Cancel anytime</p>
           </motion.div>
         </div>
       </section>
 
-      {/* ── Footer ────────────────────────────────────────────────────────── */}
-      <footer className="border-t border-slate-200 bg-slate-50 py-12">
+      {/* ── Footer ─────────────────────────────────────────────────────────── */}
+      <footer className="border-t border-slate-200/80 bg-white/40 backdrop-blur-sm py-12">
         <div className="mx-auto max-w-7xl px-6">
           <div className="mb-8 flex flex-col items-start justify-between gap-8 md:flex-row">
-            {/* Brand */}
             <div className="max-w-xs">
               <div className="mb-3 flex items-center gap-2.5">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600">
@@ -488,7 +493,6 @@ export function LandingPage() {
               </p>
             </div>
 
-            {/* Links */}
             <div className="grid grid-cols-3 gap-x-12 gap-y-2 text-sm text-slate-400">
               {['Product', 'Features', 'Pricing', 'Changelog',
                 'Company', 'About', 'Blog', 'Careers',

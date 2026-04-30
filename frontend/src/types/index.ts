@@ -138,6 +138,68 @@ export interface TokenValidationResponse {
   expected_outcome: string | null
 }
 
+// ── Calendar integration ───────────────────────────────────────────────────────
+
+export type CalendarProvider = 'google' | 'microsoft'
+
+export interface ConnectedAccount {
+  account_id: string
+  provider: CalendarProvider
+  provider_email: string | null
+  is_active: boolean
+  scopes: string | null
+  created_at: string
+}
+
+export interface CalendarParticipant {
+  participant_id: string
+  email: string | null
+  name: string | null
+  response_status: string | null
+  is_organizer: boolean
+}
+
+export interface CalendarEvent {
+  event_id: string
+  account_id: string
+  external_event_id: string
+  platform: CalendarProvider
+  title: string | null
+  description: string | null
+  start_time: string
+  end_time: string
+  meeting_link: string | null
+  organizer_email: string | null
+  organizer_name: string | null
+  status: string | null
+  is_completed: boolean
+  processed: boolean
+  linked_meeting_id: string | null
+  last_synced_at: string
+  participants: CalendarParticipant[]
+}
+
+export interface CalendarEventListResponse {
+  items: CalendarEvent[]
+  total: number
+  page: number
+  page_size: number
+  upcoming_count: number
+  past_count: number
+}
+
+export interface CalendarAuthUrlResponse {
+  auth_url: string
+  provider: CalendarProvider
+}
+
+export interface SyncResultResponse {
+  synced_accounts: number
+  new_events: number
+  updated_events: number
+  completed_detected: number
+}
+
 // ── UI helpers ─────────────────────────────────────────────────────────────────
 
 export type BadgeVariant =

@@ -63,7 +63,7 @@ export const useAuthStore = create<AuthState>()(
         set({ accessToken: null, refreshToken: null, user: null })
       },
 
-      isAuthenticated: () => Boolean(get().accessToken && get().user),
+      isAuthenticated: () => Boolean((get().accessToken || get().refreshToken) && get().user),
 
       isOrganizer: () => get().user?.role === 'organizer',
     }),

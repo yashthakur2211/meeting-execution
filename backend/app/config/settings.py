@@ -109,6 +109,20 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_TLS: bool = False
 
+    # ── Calendar OAuth — Google ────────────────────────────────────────────
+    # Obtain from https://console.cloud.google.com → APIs & Services → Credentials
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
+    # ── Calendar OAuth — Microsoft ─────────────────────────────────────────
+    # Obtain from https://portal.azure.com → App registrations
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+
+    # ── Backend public URL (used to build OAuth redirect_uri) ─────────────
+    # In production set this to e.g. https://api.yourdomain.com
+    BACKEND_URL: str = "http://localhost:8000"
+
     # ── Computed properties ────────────────────────────────────────────────
     @property
     def is_production(self) -> bool:

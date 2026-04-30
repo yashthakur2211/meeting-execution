@@ -60,6 +60,7 @@ celery_app.conf.update(
         "app.jobs.summary_tasks.*": {"queue": QUEUE_PIPELINE},
         "app.jobs.email_tasks.*": {"queue": QUEUE_EMAIL},
         "app.jobs.scheduled_tasks.*": {"queue": QUEUE_DEFAULT},
+        "app.jobs.calendar_sync_tasks.*": {"queue": QUEUE_DEFAULT},
     },
     task_default_queue=QUEUE_DEFAULT,
     # ── Celery Beat periodic schedule ──────────────────────────────────────────
@@ -111,17 +112,23 @@ celery_app.conf.update(
             "task": "app.jobs.scheduled_tasks.cleanup_expired_tokens",
             "schedule": crontab(hour=3, minute=0, day_of_week=1),
         },
+        # Sync all user calendars — every 10 minutes
+        "sync-all-calendars": {
+            "task": "app.jobs.calendar_sync_tasks.sync_all_calendars_beat",
+            "schedule": crontab(minute="*/10"),
+        },
     },
 )
 
 # Register task modules so Celery discovers @celery_app.task decorators.
 celery_app.autodiscover_tasks(
     [
-        "app.jobs.transcription_tasks",  # Phase 4
-        "app.jobs.extraction_tasks",     # Phase 5
-        "app.jobs.summary_tasks",        # Phase 5
-        "app.jobs.email_tasks",          # Phase 7
-        "app.jobs.scheduled_tasks",      # Phase 8
+        "app.jobs.transcription_tasks",   # Phase 4
+        "app.jobs.extraction_tasks",      # Phase 5
+        "app.jobs.summary_tasks",         # Phase 5
+        "app.jobs.email_tasks",           # Phase 7
+        "app.jobs.scheduled_tasks",       # Phase 8
+        "app.jobs.calendar_sync_tasks",   # Calendar integration
     ],
     force=True,
 )

@@ -116,10 +116,20 @@ export function TaskEditModal({ task, meetingId, attendees = [], onClose }: Prop
     onClose()
   }
 
-  const onApprove = async () => {
+  // Save any edits first, then approve in one click.
+  const onSaveAndApprove = handleSubmit(async (data) => {
+    if (isFormDirty) {
+      await updateMutation.mutateAsync({
+        taskId:         task.task_id,
+        meetingId,
+        description:    data.description.trim(),
+        assignee_email: emails.length ? emails.join(',') : undefined,
+        due_date:       data.due_date || null,
+      })
+    }
     await approveMutation.mutateAsync(task.task_id)
     onClose()
-  }
+  })
 
   const conf       = task.confidence
   const tier       = confidenceTier(conf)
@@ -356,24 +366,20 @@ export function TaskEditModal({ task, meetingId, attendees = [], onClose }: Prop
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between border-t border-slate-100 px-6 py-4">
-            <div>
-              {canApprove && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  loading={approveMutation.isPending}
-                  onClick={onApprove}
-                >
-                  Approve Task
-                </Button>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-                Cancel
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-6 py-4">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            {canApprove ? (
+              <Button
+                type="button"
+                size="sm"
+                loading={updateMutation.isPending || approveMutation.isPending}
+                onClick={onSaveAndApprove}
+              >
+                {isFormDirty ? 'Save & Approve' : 'Approve Task'}
               </Button>
+            ) : (
               <Button
                 type="submit"
                 size="sm"
@@ -382,7 +388,7 @@ export function TaskEditModal({ task, meetingId, attendees = [], onClose }: Prop
               >
                 Save Changes
               </Button>
-            </div>
+            )}
           </div>
         </form>
       </div>
