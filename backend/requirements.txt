@@ -18,9 +18,12 @@ bcrypt==4.2.1
 # Rate limiting
 slowapi==0.1.9
 
-# Azure Durable Functions (replaces Celery + Redis)
+# Azure Functions
 # azure-durable-functions is bundled in the runtime via host.json extensionBundle
 azure-functions==1.21.3
+
+# Redis (token blocklist)
+redis==5.2.1
 
 # Azure integrations
 azure-cognitiveservices-speech==1.41.1
