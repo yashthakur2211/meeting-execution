@@ -1,9 +1,9 @@
 """Attendance ORM model — who attended a meeting."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,7 +15,7 @@ class Attendance(Base):
     __tablename__ = "attendance"
 
     attendance_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     meeting_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -25,13 +25,13 @@ class Attendance(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     source: Mapped[str] = mapped_column(
-        String(50), nullable=False, server_default=AttendanceSource.MANUAL_ENTRY.value
+        String(50), nullable=False, default=AttendanceSource.MANUAL_ENTRY.value
     )
-    attended: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("TRUE")
-    )
+    attended: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
 
     def __repr__(self) -> str:

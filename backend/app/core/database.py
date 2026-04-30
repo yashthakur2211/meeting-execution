@@ -2,11 +2,7 @@
 
 from collections.abc import AsyncGenerator
 
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from app.config.settings import settings
@@ -19,27 +15,34 @@ def _connect_args() -> dict:
     Azure Database for PostgreSQL Flexible Server enforces SSL by default.
     Detected by DB_HOST being set (Azure) or 'azure.com' in the URL.
     """
-    url = settings.safe_database_url
+    url = str(settings.safe_database_url)
     if settings.DB_HOST or "azure.com" in url or "ssl=require" in url:
         return {"ssl": "require"}
     return {}
 
 
 # ── Engine ─────────────────────────────────────────────────────────────────────
-engine = create_async_engine(
-    settings.safe_database_url,
-    echo=not settings.is_production,   # SQL logging in dev only
-    pool_pre_ping=True,                # detect stale connections
-    pool_size=10,
-    max_overflow=20,
-    connect_args=_connect_args(),
-)
+_db_url = settings.safe_database_url
+_is_sqlite = str(_db_url).startswith("sqlite")
+_engine_kwargs: dict = {"echo": not settings.is_production}
+if _is_sqlite:
+    from sqlalchemy.pool import StaticPool  # noqa: PLC0415
+
+    _engine_kwargs["poolclass"] = StaticPool
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    _engine_kwargs["pool_pre_ping"] = True
+    _engine_kwargs["pool_size"] = 10
+    _engine_kwargs["max_overflow"] = 20
+    _engine_kwargs["connect_args"] = _connect_args()
+
+engine = create_async_engine(_db_url, **_engine_kwargs)
 
 # ── Session factory ────────────────────────────────────────────────────────────
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    expire_on_commit=False,   # avoid lazy-load errors after commit
+    expire_on_commit=False,  # avoid lazy-load errors after commit
     autoflush=False,
     autocommit=False,
 )
@@ -48,6 +51,7 @@ AsyncSessionLocal = async_sessionmaker(
 # ── Declarative base ───────────────────────────────────────────────────────────
 class Base(DeclarativeBase):
     """All ORM models inherit from this base."""
+
     pass
 
 

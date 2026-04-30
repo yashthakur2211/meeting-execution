@@ -49,7 +49,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
         hashed_password=hash_password(payload.password),
     )
     db.add(user)
-    await db.flush()   # populate server-side defaults (user_id, created_at)
+    await db.flush()  # populate server-side defaults (user_id, created_at)
     await db.refresh(user)
     return user
 
@@ -74,11 +74,13 @@ async def create_verification_token(db: AsyncSession, user_id: uuid.UUID) -> str
     """Generate and store a fresh email verification token. Returns the raw token string."""
     token_str = generate_secure_token()
     expires_at = datetime.now(timezone.utc) + timedelta(hours=_VERIFICATION_TOKEN_HOURS)
-    db.add(EmailVerificationToken(
-        user_id=user_id,
-        token=token_str,
-        expires_at=expires_at,
-    ))
+    db.add(
+        EmailVerificationToken(
+            user_id=user_id,
+            token=token_str,
+            expires_at=expires_at,
+        )
+    )
     await db.flush()
     return token_str
 
@@ -95,7 +97,9 @@ async def verify_email_token(db: AsyncSession, token_str: str) -> User:
     if token.used_at is not None:
         raise ValidationError("Verification link has already been used.")
     if token.expires_at < datetime.now(timezone.utc):
-        raise ValidationError("Verification link has expired. Please request a new one.")
+        raise ValidationError(
+            "Verification link has expired. Please request a new one."
+        )
 
     token.used_at = datetime.now(timezone.utc)
 

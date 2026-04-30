@@ -9,22 +9,23 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus, TaskStatus
-from app.modules.meetings.models import Meeting
-from app.modules.tasks.models import SecureTaskToken, Task
 from app.jobs.scheduled_tasks import (
     _do_auto_complete,
     _do_cleanup_tokens,
     _do_mark_overdue,
 )
+from app.modules.meetings.models import Meeting
+from app.modules.tasks.models import SecureTaskToken, Task
+
 # Note: tests pass db_session directly so no real Celery/AsyncSessionLocal needed
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
 
 @pytest_asyncio.fixture
 async def active_meeting(db_session: AsyncSession) -> Meeting:
@@ -61,11 +62,14 @@ def _task(
 
 # ── mark_overdue_tasks ─────────────────────────────────────────────────────────
 
+
 class TestMarkOverdueTasks:
     async def test_marks_past_due_active_tasks(
         self, db_session: AsyncSession, active_meeting: Meeting
     ):
-        overdue = _task(active_meeting.meeting_id, TaskStatus.ACTIVE.value, due_days_from_today=-1)
+        overdue = _task(
+            active_meeting.meeting_id, TaskStatus.ACTIVE.value, due_days_from_today=-1
+        )
         db_session.add(overdue)
         await db_session.flush()
 
@@ -78,7 +82,9 @@ class TestMarkOverdueTasks:
     async def test_does_not_mark_future_tasks(
         self, db_session: AsyncSession, active_meeting: Meeting
     ):
-        future = _task(active_meeting.meeting_id, TaskStatus.ACTIVE.value, due_days_from_today=5)
+        future = _task(
+            active_meeting.meeting_id, TaskStatus.ACTIVE.value, due_days_from_today=5
+        )
         future.is_overdue = False
         db_session.add(future)
         await db_session.flush()
@@ -106,7 +112,9 @@ class TestMarkOverdueTasks:
     async def test_does_not_mark_done_tasks(
         self, db_session: AsyncSession, active_meeting: Meeting
     ):
-        done = _task(active_meeting.meeting_id, TaskStatus.DONE.value, due_days_from_today=-1)
+        done = _task(
+            active_meeting.meeting_id, TaskStatus.DONE.value, due_days_from_today=-1
+        )
         db_session.add(done)
         await db_session.flush()
 
@@ -116,6 +124,7 @@ class TestMarkOverdueTasks:
 
 
 # ── auto_complete_meetings ─────────────────────────────────────────────────────
+
 
 class TestAutoCompleteMeetings:
     async def test_completes_meeting_when_all_tasks_done(
@@ -152,7 +161,9 @@ class TestAutoCompleteMeetings:
         self, db_session: AsyncSession
     ):
         m = Meeting(
-            meeting_id=uuid.uuid4(), title="Open Tasks", status=MeetingStatus.ACTIVE.value
+            meeting_id=uuid.uuid4(),
+            title="Open Tasks",
+            status=MeetingStatus.ACTIVE.value,
         )
         db_session.add(m)
         db_session.add(_task(m.meeting_id, TaskStatus.DONE.value))
@@ -179,9 +190,12 @@ class TestAutoCompleteMeetings:
 
 # ── cleanup_expired_tokens ─────────────────────────────────────────────────────
 
+
 class TestCleanupExpiredTokens:
     @pytest_asyncio.fixture
-    async def task_for_tokens(self, db_session: AsyncSession, active_meeting: Meeting) -> Task:
+    async def task_for_tokens(
+        self, db_session: AsyncSession, active_meeting: Meeting
+    ) -> Task:
         t = _task(active_meeting.meeting_id, TaskStatus.ACTIVE.value)
         db_session.add(t)
         await db_session.flush()

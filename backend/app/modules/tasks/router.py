@@ -9,7 +9,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.tasks import service
@@ -30,6 +30,7 @@ _limiter = Limiter(key_func=get_remote_address)
 
 
 # ── Meeting-scoped task endpoints ──────────────────────────────────────────────
+
 
 @router.get(
     "/meetings/{meeting_id}/tasks",
@@ -81,6 +82,7 @@ async def approve_all_tasks(
 # IMPORTANT: these must be registered BEFORE /tasks/{task_id} so FastAPI does
 # not try to coerce the literal path segment "update" into a UUID.
 
+
 @router.get(
     "/tasks/update",
     response_model=TokenValidationResponse,
@@ -99,8 +101,9 @@ async def validate_task_token(
     """
     from datetime import datetime, timezone  # noqa: PLC0415
 
-    from app.modules.tasks.models import SecureTaskToken  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
+
+    from app.modules.tasks.models import SecureTaskToken  # noqa: PLC0415
 
     result = await db.execute(
         select(SecureTaskToken).where(SecureTaskToken.token == token)
@@ -164,14 +167,21 @@ async def apply_task_token_update(
 
     # Fire-and-forget notification when proof is submitted for review
     if body.status == "done_pending_review":
+<<<<<<< HEAD
         import asyncio as _asyncio  # noqa: PLC0415
         from app.jobs.email_tasks import _do_notify_proof_submitted  # noqa: PLC0415
         _asyncio.ensure_future(_do_notify_proof_submitted(str(task.task_id)))
+=======
+        from app.jobs.email_tasks import notify_proof_submitted  # noqa: PLC0415
+
+        notify_proof_submitted.delay(str(task.task_id))
+>>>>>>> 3758ed69e29f17bbe2dc98a45092fa929cff7317
 
     return TaskResponse.from_orm_with_label(task)
 
 
 # ── Individual task endpoints ──────────────────────────────────────────────────
+
 
 async def _assert_task_owner(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID):
     """Verify the calling user owns the meeting this task belongs to."""
@@ -221,7 +231,9 @@ async def approve_task(
 ) -> TaskResponse:
     """Approve a single task — moves it to APPROVED status."""
     await _assert_task_owner(db, task_id, current_user.user_id)
-    task = await service.approve_task(db, task_id, approved_by=str(current_user.user_id))
+    task = await service.approve_task(
+        db, task_id, approved_by=str(current_user.user_id)
+    )
     await db.commit()
     return TaskResponse.from_orm_with_label(task)
 

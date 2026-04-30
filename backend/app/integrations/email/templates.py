@@ -26,7 +26,9 @@ def render_task_assignment(
     *,
     assignee_name: str,
     meeting_title: str,
-    tasks: list[dict],          # [{"description": ..., "due_date": ..., "done_url": ..., "blocked_url": ...}]
+    tasks: list[
+        dict
+    ],  # [{"description": ..., "due_date": ..., "done_url": ..., "blocked_url": ...}]
     organizer_name: str,
     frontend_url: str,
 ) -> tuple[str, str]:
@@ -89,6 +91,7 @@ def render_meeting_summary(
     frontend_url: str,
 ) -> tuple[str, str]:
     """Render a meeting summary email for attendees."""
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -127,7 +130,7 @@ def render_meeting_summary(
     )
     plain = (
         f"Hi {attendee_name},\n\n"
-        f"Here's a summary of \"{meeting_title}\":\n\n"
+        f'Here\'s a summary of "{meeting_title}":\n\n'
         f"{summary_content}\n\n"
         f"Open your dashboard: {frontend_url}\n\n"
         f"— {organizer_name}"
@@ -144,13 +147,18 @@ def render_meeting_report(
     frontend_url: str,
 ) -> tuple[str, str]:
     """Render a full meeting report email for the organizer."""
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
     PRIORITY_COLORS = {"High": "#dc2626", "Medium": "#d97706", "Low": "#16a34a"}
     STATUS_LABELS = {
-        "pending_approval": "Pending", "approved": "Approved", "active": "Active",
-        "done": "Done", "done_pending_review": "Review", "blocked": "Blocked",
+        "pending_approval": "Pending",
+        "approved": "Approved",
+        "active": "Active",
+        "done": "Done",
+        "done_pending_review": "Review",
+        "blocked": "Blocked",
     }
 
     # Summary section
@@ -158,7 +166,8 @@ def render_meeting_report(
     if summary_content:
         paragraphs = "".join(
             f"<p style='margin:0 0 10px;line-height:1.6'>{_e(p.strip())}</p>"
-            for p in summary_content.split("\n") if p.strip()
+            for p in summary_content.split("\n")
+            if p.strip()
         )
         summary_html = (
             "<h2 style='font-size:16px;font-weight:600;margin:0 0 12px'>Meeting Summary</h2>"
@@ -172,7 +181,9 @@ def render_meeting_report(
         priority = task.get("priority") or ""
         p_color = PRIORITY_COLORS.get(priority, "#71717a")
         status_label = STATUS_LABELS.get(task.get("status", ""), task.get("status", ""))
-        task_type_label = "Follow-up" if task.get("task_type") == "follow_up" else "Task"
+        task_type_label = (
+            "Follow-up" if task.get("task_type") == "follow_up" else "Task"
+        )
         due = f"Due: {_e(task['due_date'])}" if task.get("due_date") else "No due date"
         task_rows += (
             "<tr style='border-bottom:1px solid #e4e4e7'>"
@@ -191,18 +202,22 @@ def render_meeting_report(
         )
 
     tasks_html = (
-        f"<h2 style='font-size:16px;font-weight:600;margin:0 0 12px'>All Tasks ({len(tasks)})</h2>"
-        "<div style='overflow-x:auto'>"
-        "<table style='width:100%;border-collapse:collapse;font-size:14px'>"
-        "<thead><tr style='background:#f4f4f5'>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Task</th>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Assignee</th>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Priority</th>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Due</th>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Status</th>"
-        "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Type</th>"
-        f"</tr></thead><tbody>{task_rows}</tbody></table></div>"
-    ) if tasks else "<p style='color:#71717a'>No tasks recorded for this meeting.</p>"
+        (
+            f"<h2 style='font-size:16px;font-weight:600;margin:0 0 12px'>All Tasks ({len(tasks)})</h2>"
+            "<div style='overflow-x:auto'>"
+            "<table style='width:100%;border-collapse:collapse;font-size:14px'>"
+            "<thead><tr style='background:#f4f4f5'>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Task</th>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Assignee</th>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Priority</th>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Due</th>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Status</th>"
+            "<th style='padding:10px 16px;text-align:left;font-size:12px;color:#71717a;font-weight:600'>Type</th>"
+            f"</tr></thead><tbody>{task_rows}</tbody></table></div>"
+        )
+        if tasks
+        else "<p style='color:#71717a'>No tasks recorded for this meeting.</p>"
+    )
 
     html = (
         "<html><body style='font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;"
@@ -243,7 +258,9 @@ def render_meeting_report(
             due = f" | Due: {task['due_date']}" if task.get("due_date") else ""
             priority = f" | {task['priority']}" if task.get("priority") else ""
             plain_lines.append(f"{i}. {task['description']}")
-            plain_lines.append(f"   Assignee: {task.get('assignee_email') or '—'}{priority}{due}")
+            plain_lines.append(
+                f"   Assignee: {task.get('assignee_email') or '—'}{priority}{due}"
+            )
             plain_lines.append(f"   Status: {task.get('status', '—')}")
             plain_lines.append("")
     plain_lines += [f"Open dashboard: {frontend_url}", "", "— The MeetExec Team"]
@@ -255,13 +272,16 @@ def render_followup_checkin(
     *,
     assignee_name: str,
     meeting_title: str,
-    tasks: list[dict],   # [{"description", "trigger_condition", "expected_outcome", "done_url", "active_url", "blocked_url"}]
+    tasks: list[
+        dict
+    ],  # [{"description", "trigger_condition", "expected_outcome", "done_url", "active_url", "blocked_url"}]
     frontend_url: str,
 ) -> tuple[str, str]:
     """Render a 'Did you follow up?' check-in email for overdue follow-up tasks.
 
     Returns (html, plain_text) tuple.
     """
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -276,7 +296,9 @@ def render_followup_checkin(
         html_parts.append("<li style='margin-bottom:1em'>")
         html_parts.append(f"<strong>{_e(task['description'])}</strong>")
         if task.get("trigger_condition"):
-            html_parts.append(f"<br><em>Waiting for:</em> {_e(task['trigger_condition'])}")
+            html_parts.append(
+                f"<br><em>Waiting for:</em> {_e(task['trigger_condition'])}"
+            )
         if task.get("expected_outcome"):
             html_parts.append(f"<br><em>Done when:</em> {_e(task['expected_outcome'])}")
         # URLs are system-generated (secrets.token_urlsafe) — no escaping needed for href,
@@ -309,6 +331,7 @@ def render_followup_halftime_reminder(
 
     Returns (html, plain_text) tuple.
     """
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -323,9 +346,13 @@ def render_followup_halftime_reminder(
         html_parts.append("<li style='margin-bottom:1.2em'>")
         html_parts.append(f"<strong>{_e(task['description'])}</strong>")
         if task.get("due_date"):
-            html_parts.append(f"<br><small style='color:#999'>Due: {_e(task['due_date'])}</small>")
+            html_parts.append(
+                f"<br><small style='color:#999'>Due: {_e(task['due_date'])}</small>"
+            )
         if task.get("trigger_condition"):
-            html_parts.append(f"<br><em>Waiting for:</em> {_e(task['trigger_condition'])}")
+            html_parts.append(
+                f"<br><em>Waiting for:</em> {_e(task['trigger_condition'])}"
+            )
         if task.get("expected_outcome"):
             html_parts.append(f"<br><em>Done when:</em> {_e(task['expected_outcome'])}")
         html_parts.append(
@@ -337,12 +364,16 @@ def render_followup_halftime_reminder(
             "&#10007; Blocked</a>"
         )
         html_parts.append("</li>")
-    html_parts += ["</ul>", "<p style='color:#666;font-size:0.85em'>&#8212; The MeetExec Team</p>", "</body></html>"]
+    html_parts += [
+        "</ul>",
+        "<p style='color:#666;font-size:0.85em'>&#8212; The MeetExec Team</p>",
+        "</body></html>",
+    ]
 
     plain_lines = [
         f"Hi {assignee_name},",
         "",
-        f"You're halfway to the deadline for follow-up items from \"{meeting_title}\".",
+        f'You\'re halfway to the deadline for follow-up items from "{meeting_title}".',
         "Please update their status:",
         "",
     ]
@@ -370,6 +401,7 @@ def render_followup_escalation(
 
     Returns (html, plain_text) tuple.
     """
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -384,11 +416,17 @@ def render_followup_escalation(
     for task in tasks:
         html_parts.append("<li style='margin-bottom:1em'>")
         html_parts.append(f"<strong>{_e(task['description'])}</strong>")
-        html_parts.append(f"<br><small>Assigned to: {_e(task.get('assignee_email', 'unknown'))}</small>")
+        html_parts.append(
+            f"<br><small>Assigned to: {_e(task.get('assignee_email', 'unknown'))}</small>"
+        )
         if task.get("due_date"):
-            html_parts.append(f"<br><small style='color:#dc2626'>Was due: {_e(task['due_date'])}</small>")
+            html_parts.append(
+                f"<br><small style='color:#dc2626'>Was due: {_e(task['due_date'])}</small>"
+            )
         if task.get("expected_outcome"):
-            html_parts.append(f"<br><small>Done when: {_e(task['expected_outcome'])}</small>")
+            html_parts.append(
+                f"<br><small>Done when: {_e(task['expected_outcome'])}</small>"
+            )
         html_parts.append("</li>")
     html_parts += [
         "</ul>",
@@ -400,7 +438,7 @@ def render_followup_escalation(
     plain_lines = [
         f"Hi {organizer_name},",
         "",
-        f"The following follow-up items from \"{meeting_title}\" are overdue and the assignees have not responded.",
+        f'The following follow-up items from "{meeting_title}" are overdue and the assignees have not responded.',
         "You may want to follow up directly:",
         "",
     ]
@@ -431,6 +469,7 @@ def render_proof_submitted(
 
     Returns (html, plain_text) tuple.
     """
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -452,7 +491,7 @@ def render_proof_submitted(
     )
     plain = (
         f"Hi {organizer_name},\n\n"
-        f"{assignee_email} has submitted proof of completion for a follow-up task from \"{meeting_title}\".\n\n"
+        f'{assignee_email} has submitted proof of completion for a follow-up task from "{meeting_title}".\n\n'
         f"Task: {task_description}\n\n"
         f"Proof provided:\n{proof_text}\n\n"
         f"Review and approve in your dashboard:\n{dashboard_url}\n\n"
@@ -470,6 +509,7 @@ def render_verification_email(
 
     Returns (html, plain_text) tuple.
     """
+
     def _e(val: object) -> str:
         return _html.escape(str(val or ""))
 
@@ -500,6 +540,7 @@ def render_verification_email(
 
 
 # ── Plain-text fallbacks ───────────────────────────────────────────────────────
+
 
 def _render_task_assignment_plain(
     *,

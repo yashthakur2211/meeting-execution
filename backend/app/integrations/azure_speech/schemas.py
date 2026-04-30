@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 class DiarizedSegment:
     """A single diarized speech segment returned by Azure STT."""
 
-    speaker_label: str    # e.g. "Guest-1", "Guest-2"
+    speaker_label: str  # e.g. "Guest-1", "Guest-2"
     text: str
-    start_ms: float       # milliseconds from beginning of audio
+    start_ms: float  # milliseconds from beginning of audio
     end_ms: float
 
     @property

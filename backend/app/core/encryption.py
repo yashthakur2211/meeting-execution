@@ -14,6 +14,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 def _fernet() -> Fernet:
     from app.config.settings import settings  # lazy import avoids circular dep
+
     raw = hashlib.sha256(settings.SECRET_KEY.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(raw))
 
@@ -31,4 +32,6 @@ def decrypt_token(ciphertext: str) -> str:
     try:
         return _fernet().decrypt(ciphertext.encode()).decode()
     except (InvalidToken, Exception) as exc:
-        raise ValueError("Token decryption failed — possibly tampered or wrong key.") from exc
+        raise ValueError(
+            "Token decryption failed — possibly tampered or wrong key."
+        ) from exc

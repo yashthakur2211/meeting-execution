@@ -9,9 +9,9 @@ Tables created in migration 006_calendar_integration:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,7 +24,7 @@ class ConnectedAccount(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
-        server_default=text("gen_random_uuid()"),
+        default=uuid.uuid4,
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -46,19 +46,24 @@ class ConnectedAccount(Base):
     )
     # space-separated scope string as returned by provider
     scopes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("TRUE")
-    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
     )
 
     # Prevent duplicate connections for the same user+provider+email
     __table_args__ = (
-        UniqueConstraint("user_id", "provider", "provider_email", name="uq_connected_accounts"),
+        UniqueConstraint(
+            "user_id", "provider", "provider_email", name="uq_connected_accounts"
+        ),
     )
 
     events: Mapped[list["CalendarEvent"]] = relationship(
@@ -75,7 +80,7 @@ class CalendarEvent(Base):
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
-        server_default=text("gen_random_uuid()"),
+        default=uuid.uuid4,
     )
     account_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -107,12 +112,10 @@ class CalendarEvent(Base):
     status: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # True once end_time has passed
     is_completed: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("FALSE"), index=True
+        Boolean, nullable=False, default=False, index=True
     )
     # True once tasks have been extracted for this event
-    processed: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("FALSE")
-    )
+    processed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Set when this calendar event is linked to a platform Meeting record
     linked_meeting_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
@@ -120,20 +123,31 @@ class CalendarEvent(Base):
         nullable=True,
     )
     last_synced_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
     )
 
     __table_args__ = (
-        UniqueConstraint("account_id", "external_event_id", name="uq_calendar_events_external"),
+        UniqueConstraint(
+            "account_id", "external_event_id", name="uq_calendar_events_external"
+        ),
     )
 
-    account: Mapped["ConnectedAccount"] = relationship("ConnectedAccount", back_populates="events")
+    account: Mapped["ConnectedAccount"] = relationship(
+        "ConnectedAccount", back_populates="events"
+    )
     participants: Mapped[list["CalendarParticipant"]] = relationship(
         "CalendarParticipant",
         back_populates="event",
@@ -151,7 +165,7 @@ class CalendarParticipant(Base):
     participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
-        server_default=text("gen_random_uuid()"),
+        default=uuid.uuid4,
     )
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -163,14 +177,16 @@ class CalendarParticipant(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # "accepted" | "declined" | "tentative" | "needsAction" | "none"
     response_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    is_organizer: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("FALSE")
-    )
+    is_organizer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
 
-    event: Mapped["CalendarEvent"] = relationship("CalendarEvent", back_populates="participants")
+    event: Mapped["CalendarEvent"] = relationship(
+        "CalendarEvent", back_populates="participants"
+    )
 
     def __repr__(self) -> str:
         return f"<CalendarParticipant {self.email} event={self.event_id}>"

@@ -11,14 +11,13 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass
 
-
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 # Approximate token budget for the transcript body per request.
 # GPT-4o has a 128k context; we reserve ~4k for system prompt + response.
-_MAX_TRANSCRIPT_CHARS = 40_000   # ≈ 10k tokens at 4 chars/token
-_OVERLAP_TURNS = 2               # speaker turns to repeat at chunk boundaries
-_SIMILARITY_THRESHOLD = 0.85     # difflib ratio above which tasks are duplicates
+_MAX_TRANSCRIPT_CHARS = 40_000  # ≈ 10k tokens at 4 chars/token
+_OVERLAP_TURNS = 2  # speaker turns to repeat at chunk boundaries
+_SIMILARITY_THRESHOLD = 0.85  # difflib ratio above which tasks are duplicates
 
 
 # ── System prompt ──────────────────────────────────────────────────────────────
@@ -144,16 +143,21 @@ IMPORTANT RULES
 
 # ── Data structures ────────────────────────────────────────────────────────────
 
+
 @dataclass
 class TranscriptChunk:
     """A portion of the formatted transcript sent to the LLM."""
+
     text: str
-    is_partial: bool   # True when this is one chunk of a larger transcript
+    is_partial: bool  # True when this is one chunk of a larger transcript
 
 
 # ── Prompt builder ─────────────────────────────────────────────────────────────
 
-def build_user_prompt(transcript: str, attendees: list[dict[str, str]] | None = None) -> str:
+
+def build_user_prompt(
+    transcript: str, attendees: list[dict[str, str]] | None = None
+) -> str:
     """Build the user-turn prompt for a complete (non-chunked) transcript.
 
     Args:
@@ -214,6 +218,7 @@ def build_chunk_user_prompt(
 
 # ── Chunking ───────────────────────────────────────────────────────────────────
 
+
 def split_transcript_into_chunks(transcript: str) -> list[TranscriptChunk]:
     """Split a long transcript at speaker-turn boundaries.
 
@@ -234,7 +239,9 @@ def split_transcript_into_chunks(transcript: str) -> list[TranscriptChunk]:
 
     for line in transcript.splitlines(keepends=True):
         # Detect new speaker turn: "Anything: " at line start
-        is_new_turn = ": " in line and not line.startswith(" ") and not line.startswith("\t")
+        is_new_turn = (
+            ": " in line and not line.startswith(" ") and not line.startswith("\t")
+        )
         if is_new_turn and current_turn_lines:
             turns.append("".join(current_turn_lines))
             current_turn_lines = [line]
@@ -259,7 +266,9 @@ def split_transcript_into_chunks(transcript: str) -> list[TranscriptChunk]:
 
     for i, turn in enumerate(turns):
         if current_size + len(turn) > _MAX_TRANSCRIPT_CHARS and current_chunk_turns:
-            chunks.append(TranscriptChunk(text="".join(current_chunk_turns), is_partial=True))
+            chunks.append(
+                TranscriptChunk(text="".join(current_chunk_turns), is_partial=True)
+            )
             # Carry over overlap turns for context continuity
             overlap_start = max(0, len(current_chunk_turns) - _OVERLAP_TURNS)
             current_chunk_turns = current_chunk_turns[overlap_start:]
@@ -269,12 +278,15 @@ def split_transcript_into_chunks(transcript: str) -> list[TranscriptChunk]:
         current_size += len(turn)
 
     if current_chunk_turns:
-        chunks.append(TranscriptChunk(text="".join(current_chunk_turns), is_partial=True))
+        chunks.append(
+            TranscriptChunk(text="".join(current_chunk_turns), is_partial=True)
+        )
 
     return chunks
 
 
 # ── Deduplication ──────────────────────────────────────────────────────────────
+
 
 def deduplicate_tasks(task_dicts: list[dict]) -> list[dict]:
     """Remove near-duplicate tasks extracted from multiple chunks.
@@ -291,7 +303,9 @@ def deduplicate_tasks(task_dicts: list[dict]) -> list[dict]:
         candidate_desc = candidate.get("task", candidate.get("description", "")).lower()
         is_dup = False
         for i, existing in enumerate(kept):
-            existing_desc = existing.get("task", existing.get("description", "")).lower()
+            existing_desc = existing.get(
+                "task", existing.get("description", "")
+            ).lower()
             ratio = difflib.SequenceMatcher(None, candidate_desc, existing_desc).ratio()
             if ratio >= _SIMILARITY_THRESHOLD:
                 # Keep the higher-confidence version
@@ -314,13 +328,19 @@ def deduplicate_decisions(decision_lists: list[list[dict]]) -> list[dict]:
             dec_lower = text.lower().strip()
             is_dup = any(
                 difflib.SequenceMatcher(
-                    None, dec_lower,
-                    (s.get("decision", "") if isinstance(s, dict) else str(s)).lower().strip()
-                ).ratio() >= _SIMILARITY_THRESHOLD
+                    None,
+                    dec_lower,
+                    (s.get("decision", "") if isinstance(s, dict) else str(s))
+                    .lower()
+                    .strip(),
+                ).ratio()
+                >= _SIMILARITY_THRESHOLD
                 for s in seen
             )
             if not is_dup:
-                seen.append(dec if isinstance(dec, dict) else {"decision": text, "context": ""})
+                seen.append(
+                    dec if isinstance(dec, dict) else {"decision": text, "context": ""}
+                )
     return seen
 
 

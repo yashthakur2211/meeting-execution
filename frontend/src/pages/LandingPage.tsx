@@ -118,7 +118,8 @@ const NAV_LINKS = [
 // ── Main component ───────────────────────────────────────────────────────────
 export function LandingPage() {
   const navigate        = useNavigate()
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated())
+  const { isAuthenticated: authCheck, logout } = useAuthStore()
+  const isAuthenticated = authCheck()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [annual,     setAnnual]     = useState(true)
   const [scrolled,   setScrolled]   = useState(false)
@@ -129,8 +130,7 @@ export function LandingPage() {
     return () => window.removeEventListener('scroll', handler)
   }, [])
 
-  const toPrimary   = () => navigate(isAuthenticated ? '/dashboard' : '/register')
-  const toSecondary = () => navigate(isAuthenticated ? '/dashboard' : '/login')
+  const toPrimary = () => navigate(isAuthenticated ? '/dashboard' : '/register')
 
   return (
     <div className="min-h-screen bg-app-bg text-slate-900 overflow-x-hidden">
@@ -161,16 +161,36 @@ export function LandingPage() {
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
-            <button onClick={toSecondary} className="text-sm text-slate-500 transition-colors hover:text-slate-900">
-              {isAuthenticated ? 'Dashboard' : 'Sign in'}
-            </button>
-            <button
-              onClick={toPrimary}
-              className="flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-all hover:bg-brand-700 hover:shadow-glow-sm"
-            >
-              {isAuthenticated ? 'Dashboard' : 'Get started'}
-              <ArrowRight size={14} />
-            </button>
+            {isAuthenticated ? (
+              <>
+                <button
+                  onClick={() => { logout(); navigate('/login') }}
+                  className="text-sm text-slate-500 transition-colors hover:text-slate-900"
+                >
+                  Sign out
+                </button>
+                <button
+                  onClick={() => navigate('/dashboard')}
+                  className="flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-all hover:bg-brand-700 hover:shadow-glow-sm"
+                >
+                  Go to Dashboard
+                  <ArrowRight size={14} />
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => navigate('/login')} className="text-sm text-slate-500 transition-colors hover:text-slate-900">
+                  Sign in
+                </button>
+                <button
+                  onClick={() => navigate('/register')}
+                  className="flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-all hover:bg-brand-700 hover:shadow-glow-sm"
+                >
+                  Get started
+                  <ArrowRight size={14} />
+                </button>
+              </>
+            )}
           </div>
 
           <button className="text-slate-500 md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
@@ -191,8 +211,17 @@ export function LandingPage() {
                   </a>
                 ))}
                 <div className="flex flex-col gap-2 border-t border-slate-200 pt-4">
-                  <button onClick={toSecondary} className="rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-600">{isAuthenticated ? 'Dashboard' : 'Sign in'}</button>
-                  <button onClick={toPrimary} className="rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white">{isAuthenticated ? 'Dashboard' : 'Get started free'}</button>
+                  {isAuthenticated ? (
+                    <>
+                      <button onClick={() => { logout(); navigate('/login') }} className="rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-600">Sign out</button>
+                      <button onClick={() => navigate('/dashboard')} className="rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white">Go to Dashboard</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => navigate('/login')} className="rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-600">Sign in</button>
+                      <button onClick={() => navigate('/register')} className="rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white">Get started free</button>
+                    </>
+                  )}
                 </div>
               </div>
             </motion.div>

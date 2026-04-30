@@ -7,8 +7,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 # ── Confidence badge helper ────────────────────────────────────────────────────
+
 
 def confidence_label(confidence: float | None) -> str:
     """Return a human-readable label for the confidence score."""
@@ -25,6 +25,7 @@ def confidence_label(confidence: float | None) -> str:
 
 # ── Task schemas ───────────────────────────────────────────────────────────────
 
+
 class TaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,7 +40,7 @@ class TaskResponse(BaseModel):
     owner_reason: str | None
     priority: str | None
     context: str | None
-    task_type: str = "task"          # 'task' | 'follow_up'
+    task_type: str = "task"  # 'task' | 'follow_up'
     trigger_type: str | None = None  # 'date' | 'event'
     trigger_condition: str | None = None
     expected_outcome: str | None = None
@@ -58,6 +59,7 @@ class TaskResponse(BaseModel):
 
 class TaskUpdateRequest(BaseModel):
     """Organizer updates a task before approval."""
+
     description: str | None = Field(None, min_length=1, max_length=2000)
     assignee_email: str | None = None  # single or comma-separated emails
     due_date: date | None = None
@@ -69,6 +71,7 @@ class TaskUpdateRequest(BaseModel):
         if not v:
             return None
         import re  # noqa: PLC0415
+
         pattern = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
         emails = [e.strip() for e in v.split(",") if e.strip()]
         if not emails:
@@ -84,8 +87,13 @@ class TaskUpdateRequest(BaseModel):
         if v is None:
             return v
         allowed = {
-            "pending_approval", "needs_confirmation", "approved",
-            "done", "done_pending_review", "blocked", "cancelled",
+            "pending_approval",
+            "needs_confirmation",
+            "approved",
+            "done",
+            "done_pending_review",
+            "blocked",
+            "cancelled",
         }
         if v not in allowed:
             raise ValueError(f"Invalid status. Must be one of: {allowed}")
@@ -94,6 +102,7 @@ class TaskUpdateRequest(BaseModel):
 
 class TaskApproveAllRequest(BaseModel):
     """Request body for bulk-approve endpoint."""
+
     min_confidence: float = Field(
         default=0.6,
         ge=0.0,
@@ -109,8 +118,10 @@ class TaskApproveAllResponse(BaseModel):
 
 # ── Secure token schemas ───────────────────────────────────────────────────────
 
+
 class SecureTokenStatusUpdate(BaseModel):
     """Body for PATCH /tasks/update (public, token-gated)."""
+
     status: str
     comment: str | None = Field(None, max_length=1000)
     proof_text: str | None = Field(None, max_length=5000)
@@ -128,6 +139,7 @@ class SecureTokenStatusUpdate(BaseModel):
 
 class TokenValidationResponse(BaseModel):
     """Returned by GET /tasks/update?token=... so the frontend can show task info."""
+
     task_id: uuid.UUID
     description: str
     assignee_email: str | None
@@ -142,6 +154,7 @@ class TokenValidationResponse(BaseModel):
 
 # ── Task list response ─────────────────────────────────────────────────────────
 
+
 class TaskListResponse(BaseModel):
     items: list[TaskResponse]
     total: int
@@ -150,6 +163,7 @@ class TaskListResponse(BaseModel):
 
 
 # ── Task update history ────────────────────────────────────────────────────────
+
 
 class TaskUpdateResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

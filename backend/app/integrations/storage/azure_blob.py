@@ -103,12 +103,12 @@ class AzureBlobStorage:
             # URL pattern: https://<account>.blob.core.windows.net/<container>/<blob_name>
             blob_name = unquote(blob_url.split(f"/{container}/", 1)[1])
         except IndexError as exc:
-            raise ProcessingError(f"Cannot parse blob name from URL: {blob_url}") from exc
+            raise ProcessingError(
+                f"Cannot parse blob name from URL: {blob_url}"
+            ) from exc
 
-        from azure.storage.blob import (  # noqa: PLC0415
-            BlobSasPermissions,
-            generate_blob_sas,
-        )
+        from azure.storage.blob import BlobSasPermissions  # noqa: PLC0415
+        from azure.storage.blob import generate_blob_sas
 
         try:
             client = self._get_client()
@@ -119,7 +119,9 @@ class AzureBlobStorage:
             conn_str = settings.AZURE_STORAGE_CONNECTION_STRING
             key_match = re.search(r"AccountKey=([^;]+)", conn_str)
             if not key_match:
-                raise ProcessingError("AccountKey not found in AZURE_STORAGE_CONNECTION_STRING")
+                raise ProcessingError(
+                    "AccountKey not found in AZURE_STORAGE_CONNECTION_STRING"
+                )
             account_key = key_match.group(1).strip()
 
             sas_token = generate_blob_sas(
@@ -152,7 +154,9 @@ class AzureBlobStorage:
             container = settings.AZURE_STORAGE_CONTAINER
             blob_name = blob_url.split(f"/{container}/", 1)[1]
             client = self._get_client()
-            blob_client = client.get_container_client(container).get_blob_client(blob_name)
+            blob_client = client.get_container_client(container).get_blob_client(
+                blob_name
+            )
             await blob_client.delete_blob(delete_snapshots="include")
             log.info("blob.deleted", blob_name=blob_name)
         except AzureError as exc:

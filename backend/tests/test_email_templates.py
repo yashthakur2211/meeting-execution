@@ -3,12 +3,13 @@
 No DB, no network — pure rendering tests.
 """
 
-import pytest
-
-from app.integrations.email.templates import render_task_assignment, render_task_reminder
-
+from app.integrations.email.templates import (
+    render_task_assignment,
+    render_task_reminder,
+)
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
 
 def _make_tasks(n: int = 2) -> list[dict]:
     return [
@@ -23,6 +24,7 @@ def _make_tasks(n: int = 2) -> list[dict]:
 
 
 # ── render_task_assignment ─────────────────────────────────────────────────────
+
 
 class TestRenderTaskAssignment:
     def test_returns_html_and_plain(self):
@@ -77,8 +79,9 @@ class TestRenderTaskAssignment:
             organizer_name="Bob",
             frontend_url="http://localhost:5173",
         )
-        assert tasks[0]["done_url"] in html
-        assert tasks[0]["blocked_url"] in html
+        # Jinja2 HTML-escapes & to &amp; in href attributes
+        assert tasks[0]["done_url"].replace("&", "&amp;") in html
+        assert tasks[0]["blocked_url"].replace("&", "&amp;") in html
 
     def test_plain_text_contains_task_description(self):
         tasks = _make_tasks(1)
@@ -127,6 +130,7 @@ class TestRenderTaskAssignment:
 
 
 # ── render_task_reminder ───────────────────────────────────────────────────────
+
 
 class TestRenderTaskReminder:
     def test_returns_html_and_plain(self):
@@ -189,4 +193,5 @@ class TestRenderTaskReminder:
             days_until_due=3,
             frontend_url="http://localhost:5173",
         )
-        assert tasks[0]["done_url"] in html
+        # Jinja2 HTML-escapes & to &amp; in href attributes
+        assert tasks[0]["done_url"].replace("&", "&amp;") in html

@@ -69,7 +69,9 @@ class AzureSpeechClient:
             ProcessingError: On API errors or job failure.
         """
         async with httpx.AsyncClient(headers=self._headers, timeout=30.0) as http:
-            job_url = await self._submit_batch_job(http, blob_url, language, max_speakers)
+            job_url = await self._submit_batch_job(
+                http, blob_url, language, max_speakers
+            )
             log.info("speech.batch.submitted", job_url=job_url)
 
             result_url = await self._poll_until_done(http, job_url)
@@ -151,7 +153,9 @@ class AzureSpeechClient:
         """Download and flatten all transcription result files into raw segment dicts."""
         resp = await http.get(files_url)
         if resp.status_code != 200:
-            raise ProcessingError(f"Failed to fetch result files list: {resp.status_code}")
+            raise ProcessingError(
+                f"Failed to fetch result files list: {resp.status_code}"
+            )
 
         files = resp.json().get("values", [])
         raw_segments: list[dict] = []

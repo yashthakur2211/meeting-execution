@@ -28,8 +28,8 @@ from app.modules.auth.service import (
     create_token_pair,
     create_verification_token,
     get_or_create_social_user,
-    get_user_by_id,
     get_user_by_email,
+    get_user_by_id,
     register_user,
     verify_email_token,
 )
@@ -48,8 +48,11 @@ async def register(request: Request, payload: RegisterRequest, db: DbDep) -> dic
     Returns a plain message — no tokens are issued until the email is verified.
     """
     from app.config.settings import settings as _settings  # noqa: PLC0415
-    from app.integrations.email.client import email_client, EmailMessage  # noqa: PLC0415
-    from app.integrations.email.templates import render_verification_email  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_verification_email,
+    )
 
     user = await register_user(db, payload)
     token_str = await create_verification_token(db, user.user_id)
@@ -58,25 +61,34 @@ async def register(request: Request, payload: RegisterRequest, db: DbDep) -> dic
     verify_url = f"{_settings.FRONTEND_URL}/verify-email?token={token_str}"
     html, plain = render_verification_email(name=user.name, verify_url=verify_url)
     try:
-        await email_client.send(EmailMessage(
-            to=user.email,
-            subject="Verify your MeetExec email address",
-            html=html,
-            text=plain,
-        ))
+        await email_client.send(
+            EmailMessage(
+                to=user.email,
+                subject="Verify your MeetExec email address",
+                html=html,
+                text=plain,
+            )
+        )
     except Exception:  # noqa: BLE001
         pass  # Don't fail registration if email sending fails
 
-    return {"message": f"Verification email sent to {user.email}. Please check your inbox."}
+    return {
+        "message": f"Verification email sent to {user.email}. Please check your inbox."
+    }
 
 
 @router.post("/resend-verification", status_code=status.HTTP_200_OK)
 @_limiter.limit("5/minute")
-async def resend_verification(request: Request, payload: ResendVerificationRequest, db: DbDep) -> dict:
+async def resend_verification(
+    request: Request, payload: ResendVerificationRequest, db: DbDep
+) -> dict:
     """Resend the verification email for an unverified account."""
     from app.config.settings import settings as _settings  # noqa: PLC0415
-    from app.integrations.email.client import email_client, EmailMessage  # noqa: PLC0415
-    from app.integrations.email.templates import render_verification_email  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_verification_email,
+    )
 
     user = await get_user_by_email(db, payload.email)
     # Always return success — don't reveal whether the email is registered
@@ -86,19 +98,25 @@ async def resend_verification(request: Request, payload: ResendVerificationReque
         verify_url = f"{_settings.FRONTEND_URL}/verify-email?token={token_str}"
         html, plain = render_verification_email(name=user.name, verify_url=verify_url)
         try:
-            await email_client.send(EmailMessage(
-                to=user.email,
-                subject="Verify your MeetExec email address",
-                html=html,
-                text=plain,
-            ))
+            await email_client.send(
+                EmailMessage(
+                    to=user.email,
+                    subject="Verify your MeetExec email address",
+                    html=html,
+                    text=plain,
+                )
+            )
         except Exception:  # noqa: BLE001
             pass
 
-    return {"message": "If that email is registered and unverified, a new link has been sent."}
+    return {
+        "message": "If that email is registered and unverified, a new link has been sent."
+    }
 
 
-@router.get("/verify-email", response_model=TokenResponse, status_code=status.HTTP_200_OK)
+@router.get(
+    "/verify-email", response_model=TokenResponse, status_code=status.HTTP_200_OK
+)
 async def verify_email(token: str, db: DbDep) -> TokenResponse:
     """Verify an email address from the link sent after registration.
 
@@ -129,7 +147,9 @@ async def login(request: Request, payload: LoginRequest, db: DbDep) -> TokenResp
 
 @router.post("/refresh", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @_limiter.limit("30/minute")
-async def refresh(request: Request, payload: RefreshRequest, db: DbDep) -> TokenResponse:
+async def refresh(
+    request: Request, payload: RefreshRequest, db: DbDep
+) -> TokenResponse:
     """Exchange a valid refresh token for a new access + refresh token pair (rotation).
 
     The old refresh token's ``jti`` is added to the Redis blocklist so it
@@ -169,7 +189,9 @@ async def refresh(request: Request, payload: RefreshRequest, db: DbDep) -> Token
 
 @router.post("/social", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @_limiter.limit("20/minute")
-async def social_login(request: Request, payload: SocialLoginRequest, db: DbDep) -> TokenResponse:
+async def social_login(
+    request: Request, payload: SocialLoginRequest, db: DbDep
+) -> TokenResponse:
     """Exchange a Firebase ID token for an app JWT pair.
 
     Verifies the token with Google's tokeninfo endpoint (no firebase-admin
@@ -177,8 +199,10 @@ async def social_login(request: Request, payload: SocialLoginRequest, db: DbDep)
     returns a standard access + refresh token pair.
     """
     import httpx  # noqa: PLC0415
+
     from app.config.settings import settings as _settings  # noqa: PLC0415
     from app.core.logging import get_logger  # noqa: PLC0415
+
     _log = get_logger(__name__)
 
     _log.debug("social_login.start", api_key_set=bool(_settings.FIREBASE_WEB_API_KEY))

@@ -17,11 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import MeetingStatus
 from app.core.logging import get_logger
 from app.modules.speakers.models import SpeakerMapping
-from app.modules.speakers.schemas import (
-    MappingResult,
-    SpeakerSample,
-    UnmappedSpeaker,
-)
+from app.modules.speakers.schemas import MappingResult, SpeakerSample, UnmappedSpeaker
 from app.modules.transcripts.models import TranscriptSegment
 
 log = get_logger(__name__)
@@ -34,9 +30,8 @@ _MIN_SAMPLE_LEN = 20
 
 # ── Read ───────────────────────────────────────────────────────────────────────
 
-async def get_all_speaker_labels(
-    db: AsyncSession, meeting_id: uuid.UUID
-) -> list[str]:
+
+async def get_all_speaker_labels(db: AsyncSession, meeting_id: uuid.UUID) -> list[str]:
     """Return distinct speaker labels from transcript_segments."""
     result = await db.execute(
         select(TranscriptSegment.speaker_label)
@@ -93,7 +88,7 @@ async def _get_samples_for_speaker(
             TranscriptSegment.speaker_label == speaker_label,
         )
         .order_by(TranscriptSegment.start_time.asc().nullsfirst())
-        .limit(20)   # fetch more, then filter for quality
+        .limit(20)  # fetch more, then filter for quality
     )
     segments = result.scalars().all()
 
@@ -126,10 +121,11 @@ async def get_all_mappings(
 
 # ── Write ──────────────────────────────────────────────────────────────────────
 
+
 async def submit_mappings(
     db: AsyncSession,
     meeting_id: uuid.UUID,
-    mappings: list[tuple[str, str]],   # (speaker_label, email)
+    mappings: list[tuple[str, str]],  # (speaker_label, email)
     mapped_by: str = "manual",
 ) -> tuple[list[MappingResult], int, bool]:
     """Upsert speaker → email mappings and trigger re-extraction if complete.
@@ -201,13 +197,19 @@ async def submit_mappings(
 def _trigger_re_extraction(meeting_id: str) -> None:
     """Trigger extraction pipeline via Azure Durable Functions HTTP starter."""
     import asyncio  # noqa: PLC0415
+
     import httpx  # noqa: PLC0415
+
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.logging import get_logger  # noqa: PLC0415
 
     log = get_logger(__name__)
     url = f"{settings.AZURE_FUNCTIONS_BASE_URL}/api/start/extraction/{meeting_id}"
-    headers = {"x-functions-key": settings.AZURE_FUNCTIONS_KEY} if settings.AZURE_FUNCTIONS_KEY else {}
+    headers = (
+        {"x-functions-key": settings.AZURE_FUNCTIONS_KEY}
+        if settings.AZURE_FUNCTIONS_KEY
+        else {}
+    )
 
     async def _post() -> None:
         async with httpx.AsyncClient(timeout=10) as client:
@@ -221,10 +223,13 @@ def _trigger_re_extraction(meeting_id: str) -> None:
         else:
             loop.run_until_complete(_post())
     except Exception as exc:
-        log.error("pipeline.re_extract_trigger_failed", meeting_id=meeting_id, error=str(exc))
+        log.error(
+            "pipeline.re_extract_trigger_failed", meeting_id=meeting_id, error=str(exc)
+        )
 
 
 # ── Auto-proceed fallback ──────────────────────────────────────────────────────
+
 
 async def auto_proceed_with_generic_labels(
     db: AsyncSession, meeting_id: uuid.UUID
@@ -242,7 +247,7 @@ async def auto_proceed_with_generic_labels(
         mapping = SpeakerMapping(
             meeting_id=meeting_id,
             speaker_label=speaker.speaker_label,
-            mapped_email=None,   # no real email — extraction will use label as name
+            mapped_email=None,  # no real email — extraction will use label as name
             mapped_by="auto_timeout",
         )
         db.add(mapping)

@@ -3,8 +3,8 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-
 # ── Base ───────────────────────────────────────────────────────────────────────
+
 
 class AppError(Exception):
     """Base class for all application exceptions."""
@@ -15,6 +15,7 @@ class AppError(Exception):
 
 
 # ── Domain exceptions ──────────────────────────────────────────────────────────
+
 
 class NotFoundError(AppError):
     """Raised when a requested resource does not exist."""
@@ -66,6 +67,7 @@ def _make_handler(exc_class: type[AppError]):  # type: ignore[return]
 
 
 # ── Registration helper ────────────────────────────────────────────────────────
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach all domain exception handlers to *app*.

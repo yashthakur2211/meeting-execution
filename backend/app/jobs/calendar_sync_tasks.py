@@ -32,6 +32,7 @@ def sync_user_calendars(self, user_id_str: str) -> dict:  # type: ignore[overrid
 
     async def _run() -> dict:
         from sqlalchemy.ext.asyncio import AsyncSession  # noqa: PLC0415
+
         from app.core.database import engine  # noqa: PLC0415
         from app.modules.calendar.service import sync_all_for_user  # noqa: PLC0415
 
@@ -44,7 +45,9 @@ def sync_user_calendars(self, user_id_str: str) -> dict:  # type: ignore[overrid
         log.info("calendar_sync_tasks.user_done", user_id=user_id_str, **result)
         return result
     except Exception as exc:  # noqa: BLE001
-        log.error("calendar_sync_tasks.user_failed", user_id=user_id_str, error=str(exc))
+        log.error(
+            "calendar_sync_tasks.user_failed", user_id=user_id_str, error=str(exc)
+        )
         raise self.retry(exc=exc)
 
 
@@ -54,9 +57,11 @@ def sync_all_calendars_beat() -> dict:
 
     Runs every 10 minutes via Celery Beat.
     """
+
     async def _get_user_ids() -> list[str]:
         from sqlalchemy import select  # noqa: PLC0415
         from sqlalchemy.ext.asyncio import AsyncSession  # noqa: PLC0415
+
         from app.core.database import engine  # noqa: PLC0415
         from app.modules.calendar.models import ConnectedAccount  # noqa: PLC0415
 

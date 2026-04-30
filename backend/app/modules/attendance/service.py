@@ -3,7 +3,7 @@
 import uuid
 
 from icalendar import Calendar
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import AttendanceSource
@@ -72,7 +72,7 @@ def parse_csv_file(content_bytes: bytes) -> list[AttendeeCreate]:
     - Name:  'name', 'full name', 'display name', 'attendee'
     """
     import csv  # noqa: PLC0415
-    import io   # noqa: PLC0415
+    import io  # noqa: PLC0415
 
     # Decode with BOM-safe codec (common in Excel-generated CSVs)
     text = content_bytes.decode("utf-8-sig", errors="replace")
@@ -130,7 +130,9 @@ def parse_excel_file(content_bytes: bytes) -> list[AttendeeCreate]:
             break
         row_lower = [str(c).strip().lower() if c is not None else "" for c in row]
         # Stop at the first row that contains an email-like header
-        if any(h in row_lower for h in ("email", "e-mail", "email address", "emailaddress")):
+        if any(
+            h in row_lower for h in ("email", "e-mail", "email address", "emailaddress")
+        ):
             header_row_idx = row_idx
             for col_idx, h in enumerate(row_lower):
                 if h:
@@ -141,9 +143,7 @@ def parse_excel_file(content_bytes: bytes) -> list[AttendeeCreate]:
         log.warning("excel.no_header_found")
         return []
 
-    email_col = _find_col(
-        headers, "email", "email address", "e-mail", "emailaddress"
-    )
+    email_col = _find_col(headers, "email", "email address", "e-mail", "emailaddress")
     name_col = _find_col(headers, "name", "full name", "display name", "attendee")
 
     if email_col is None:

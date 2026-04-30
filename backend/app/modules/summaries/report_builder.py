@@ -6,7 +6,6 @@ import html
 from datetime import datetime
 from typing import Any
 
-
 # ── HTML Template ──────────────────────────────────────────────────────────────
 # Embedded as a string so no file I/O is needed.
 # Placeholders use {{KEY}} syntax — filled by fill_template() below.
@@ -405,6 +404,7 @@ _DEC_BLOCK_STYLES = [
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
+
 def _h(text: Any) -> str:
     """HTML-escape a value (convert to str first)."""
     return html.escape(str(text or ""))
@@ -419,11 +419,11 @@ def _pct(value: float | None) -> str:
 def _status_class(status: str) -> str:
     mapping = {
         "approved": "approved",
-        "active":   "approved",
-        "done":     "approved",
+        "active": "approved",
+        "done": "approved",
         "pending_approval": "pending",
         "needs_confirmation": "confirm",
-        "blocked":  "blocked",
+        "blocked": "blocked",
     }
     return mapping.get(status, "pending")
 
@@ -448,6 +448,7 @@ def _initials(name: str | None, email: str) -> str:
 
 # ── Section builders ──────────────────────────────────────────────────────────
 
+
 def _build_decisions_html(decisions: list[dict]) -> str:
     if not decisions:
         return '<div class="callout info"><span class="callout-icon">&#8505;</span><div>No decisions were recorded for this meeting.</div></div>'
@@ -459,7 +460,8 @@ def _build_decisions_html(decisions: list[dict]) -> str:
         tag_cls = _DEC_TAG_CLASSES[i % len(_DEC_TAG_CLASSES)]
         block_style = _DEC_BLOCK_STYLES[i % len(_DEC_BLOCK_STYLES)]
         priority = _h(dec.get("priority", "Medium"))
-        parts.append(f"""
+        parts.append(
+            f"""
 <div class="section-card">
   <div class="section-header" style="background:{gradient};">
     <div class="section-icon">{icon}</div>
@@ -495,7 +497,8 @@ def _build_decisions_html(decisions: list[dict]) -> str:
       </div>
     </div>
   </div>
-</div>""")
+</div>"""
+        )
     return "\n".join(parts)
 
 
@@ -508,8 +511,13 @@ def _build_task_items_html(tasks: list[dict]) -> str:
         sclass = _status_class(t.get("status", ""))
         slabel = _status_label(t.get("status", ""))
         conf_pct = _pct(t.get("confidence"))
-        conf_w = f"{round((t.get('confidence') or 0) * 100)}%" if t.get('confidence') else "0%"
-        parts.append(f"""
+        conf_w = (
+            f"{round((t.get('confidence') or 0) * 100)}%"
+            if t.get("confidence")
+            else "0%"
+        )
+        parts.append(
+            f"""
   <div class="task-item">
     <div class="task-num">{i+1}</div>
     <div class="task-content">
@@ -524,7 +532,8 @@ def _build_task_items_html(tasks: list[dict]) -> str:
         </div>
       </div>
     </div>
-  </div>""")
+  </div>"""
+        )
     return "\n".join(parts)
 
 
@@ -536,10 +545,15 @@ def _build_task_rows_html(tasks: list[dict]) -> str:
         pclass = _priority_class(t.get("priority"))
         sclass = _status_class(t.get("status", ""))
         slabel = _status_label(t.get("status", ""))
-        row_class = {"high": "priority-row-high", "medium": "priority-row-med", "low": "priority-row-low"}.get(pclass, "priority-row-med")
+        row_class = {
+            "high": "priority-row-high",
+            "medium": "priority-row-med",
+            "low": "priority-row-low",
+        }.get(pclass, "priority-row-med")
         conf_w = f"{round((t.get('confidence') or 0) * 100)}%"
         conf_pct = _pct(t.get("confidence"))
-        parts.append(f"""
+        parts.append(
+            f"""
   <tr class="{row_class}">
     <td>{i+1}</td>
     <td>{_h(t.get('description',''))}</td>
@@ -553,7 +567,8 @@ def _build_task_rows_html(tasks: list[dict]) -> str:
       </div>
     </td>
     <td><span class="status-badge status-{sclass}">{_h(slabel)}</span></td>
-  </tr>""")
+  </tr>"""
+        )
     return "\n".join(parts)
 
 
@@ -564,7 +579,8 @@ def _build_attendee_rows_html(attendees: list[dict]) -> str:
     for i, a in enumerate(attendees):
         color = _AVATAR_COLORS[i % len(_AVATAR_COLORS)]
         initials = _initials(a.get("name"), a.get("email", "??"))
-        parts.append(f"""
+        parts.append(
+            f"""
   <div class="attendee-row">
     <div class="avatar" style="background:{color}">{_h(initials)}</div>
     <div class="attendee-info">
@@ -572,7 +588,8 @@ def _build_attendee_rows_html(attendees: list[dict]) -> str:
       <div class="attendee-email">{_h(a.get('email',''))}</div>
     </div>
     <span class="tag gray">Attendee</span>
-  </div>""")
+  </div>"""
+        )
     return "\n".join(parts)
 
 
@@ -583,53 +600,75 @@ def _build_attendee_task_rows(attendees: list[dict], tasks: list[dict]) -> str:
     for a in attendees:
         email = a.get("email", "")
         task_count = sum(1 for t in tasks if t.get("assignee_email") == email)
-        parts.append(f"<tr><td>{_h(a.get('name',''))}</td><td>{_h(email)}</td><td>{task_count}</td></tr>")
+        parts.append(
+            f"<tr><td>{_h(a.get('name',''))}</td><td>{_h(email)}</td><td>{task_count}</td></tr>"
+        )
     return "\n".join(parts)
 
 
 def _build_transcript_html(highlights: list[dict]) -> str:
     if not highlights:
-        return '<p class="text-muted" style="padding:12px 0">No transcript available.</p>'
+        return (
+            '<p class="text-muted" style="padding:12px 0">No transcript available.</p>'
+        )
     parts = []
     for h_item in highlights:
-        parts.append(f"""
+        parts.append(
+            f"""
   <div class="transcript-segment">
     <div class="transcript-meta">
       <span class="transcript-speaker">{_h(h_item.get('speaker',''))}</span>
       <span class="transcript-time">{_h(h_item.get('timestamp',''))}</span>
     </div>
     <div class="transcript-text">{_h(h_item.get('text',''))}</div>
-  </div>""")
+  </div>"""
+        )
     return "\n".join(parts)
 
 
 def _build_step_items_html(steps: list[str], color: str) -> str:
     parts = []
     for i, step in enumerate(steps[:3]):
-        parts.append(f"""
+        parts.append(
+            f"""
   <div class="row-item">
     <div class="row-num" style="background:{color}">{i+1}</div>
     <div>{_h(step)}</div>
-  </div>""")
-    return "\n".join(parts) if parts else '<div class="row-item"><div class="row-dot" style="background:#ccc"></div><div>No items</div></div>'
+  </div>"""
+        )
+    return (
+        "\n".join(parts)
+        if parts
+        else '<div class="row-item"><div class="row-dot" style="background:#ccc"></div><div>No items</div></div>'
+    )
 
 
 def _build_followup_html(items: list[str]) -> str:
     parts = []
     for item in items[:3]:
-        parts.append(f"""
+        parts.append(
+            f"""
   <div class="row-item">
     <div class="row-dot" style="background:var(--purple)"></div>
     <div>{_h(item)}</div>
-  </div>""")
-    return "\n".join(parts) if parts else '<div class="row-item"><div class="row-dot" style="background:#ccc"></div><div>No follow-ups</div></div>'
+  </div>"""
+        )
+    return (
+        "\n".join(parts)
+        if parts
+        else '<div class="row-item"><div class="row-dot" style="background:#ccc"></div><div>No follow-ups</div></div>'
+    )
 
 
 def _build_deliverables_html(deliverables: list[str]) -> str:
-    return "".join(f'<span class="deliverable">{_h(d)}</span>' for d in deliverables[:5]) or '<span class="deliverable">See task list above</span>'
+    return (
+        "".join(f'<span class="deliverable">{_h(d)}</span>' for d in deliverables[:5])
+        or '<span class="deliverable">See task list above</span>'
+    )
 
 
 # ── Main builder ───────────────────────────────────────────────────────────────
+
 
 def build_report_html(
     meeting: dict,
@@ -646,21 +685,26 @@ def build_report_html(
         gpt_data:  JSON dict returned by GPT-4.1 summary call
     """
     # ── Aggregate stats ────────────────────────────────────────────────────────
-    total_tasks   = len(tasks)
-    approved_cnt  = sum(1 for t in tasks if t.get("status") in ("approved", "active"))
-    pending_cnt   = sum(1 for t in tasks if t.get("status") in ("pending_approval", "needs_confirmation"))
-    blocked_cnt   = sum(1 for t in tasks if t.get("status") == "blocked")
-    done_cnt      = sum(1 for t in tasks if t.get("status") == "done")
-    overdue_cnt   = sum(1 for t in tasks if t.get("is_overdue", False))
-    avg_conf      = (
+    total_tasks = len(tasks)
+    approved_cnt = sum(1 for t in tasks if t.get("status") in ("approved", "active"))
+    pending_cnt = sum(
+        1
+        for t in tasks
+        if t.get("status") in ("pending_approval", "needs_confirmation")
+    )
+    blocked_cnt = sum(1 for t in tasks if t.get("status") == "blocked")
+    done_cnt = sum(1 for t in tasks if t.get("status") == "done")
+    overdue_cnt = sum(1 for t in tasks if t.get("is_overdue", False))
+    avg_conf = (
         sum(t.get("confidence", 0) or 0 for t in tasks) / total_tasks
-        if total_tasks else 0
+        if total_tasks
+        else 0
     )
 
     # ── Pipeline status ────────────────────────────────────────────────────────
     pipeline = gpt_data.get("pipeline_status", {})
     email_dispatched = meeting.get("status") in ("active", "completed")
-    email_cls  = "done" if email_dispatched else "pending"
+    email_cls = "done" if email_dispatched else "pending"
     email_icon = "&#10003;" if email_dispatched else "&#9675;"
 
     # ── Next steps ─────────────────────────────────────────────────────────────
@@ -669,7 +713,9 @@ def build_report_html(
     # ── Meeting date ───────────────────────────────────────────────────────────
     raw_date = meeting.get("created_at", "")
     try:
-        meeting_date = datetime.fromisoformat(str(raw_date).replace("Z", "+00:00")).strftime("%B %d, %Y")
+        meeting_date = datetime.fromisoformat(
+            str(raw_date).replace("Z", "+00:00")
+        ).strftime("%B %d, %Y")
     except Exception:
         meeting_date = str(raw_date)[:10] if raw_date else "—"
 
@@ -677,49 +723,55 @@ def build_report_html(
     if pending_cnt > 0:
         tasks_pending_callout = (
             f'<div class="callout warn"><span class="callout-icon">&#9888;</span>'
-            f'<div><strong>{pending_cnt} task(s) need approval.</strong> '
-            f'Review below and approve before sending emails.</div></div>'
+            f"<div><strong>{pending_cnt} task(s) need approval.</strong> "
+            f"Review below and approve before sending emails.</div></div>"
         )
     else:
         tasks_pending_callout = (
             '<div class="callout success"><span class="callout-icon">&#9989;</span>'
-            '<div>All tasks have been approved.</div></div>'
+            "<div>All tasks have been approved.</div></div>"
         )
 
     result = _TEMPLATE
     replacements = {
-        "MEETING_TITLE":          _h(meeting.get("title", "Meeting")),
-        "MEETING_SUBTITLE":       _h(gpt_data.get("meeting_subtitle", "")),
-        "MEETING_DATE":           _h(meeting_date),
-        "ATTENDEE_COUNT":         str(len(attendees)),
-        "TOTAL_TASKS":            str(total_tasks),
-        "AVG_CONFIDENCE":         _pct(avg_conf) if total_tasks else "—",
-        "TASKS_APPROVED":         str(approved_cnt),
-        "TASKS_PENDING":          str(pending_cnt),
-        "TASKS_BLOCKED":          str(blocked_cnt),
-        "TASKS_DONE":             str(done_cnt),
-        "TASKS_OVERDUE":          str(overdue_cnt),
-        "AI_SUMMARY_PARAGRAPH":   _h(gpt_data.get("ai_summary_paragraph", "")),
-        "KEY_OUTCOME_ONE_LINE":   _h(gpt_data.get("key_outcome_one_line", "")),
-        "PIPELINE_RECORDING":     _h(pipeline.get("recording", "Completed")),
+        "MEETING_TITLE": _h(meeting.get("title", "Meeting")),
+        "MEETING_SUBTITLE": _h(gpt_data.get("meeting_subtitle", "")),
+        "MEETING_DATE": _h(meeting_date),
+        "ATTENDEE_COUNT": str(len(attendees)),
+        "TOTAL_TASKS": str(total_tasks),
+        "AVG_CONFIDENCE": _pct(avg_conf) if total_tasks else "—",
+        "TASKS_APPROVED": str(approved_cnt),
+        "TASKS_PENDING": str(pending_cnt),
+        "TASKS_BLOCKED": str(blocked_cnt),
+        "TASKS_DONE": str(done_cnt),
+        "TASKS_OVERDUE": str(overdue_cnt),
+        "AI_SUMMARY_PARAGRAPH": _h(gpt_data.get("ai_summary_paragraph", "")),
+        "KEY_OUTCOME_ONE_LINE": _h(gpt_data.get("key_outcome_one_line", "")),
+        "PIPELINE_RECORDING": _h(pipeline.get("recording", "Completed")),
         "PIPELINE_TRANSCRIPTION": _h(pipeline.get("transcription", "Completed")),
-        "PIPELINE_SPEAKER_ID":    _h(pipeline.get("speaker_id", "Completed")),
-        "PIPELINE_EXTRACTION":    _h(pipeline.get("extraction", "Completed")),
-        "PIPELINE_EMAIL":         _h(pipeline.get("email", "Not yet dispatched")),
-        "PIPELINE_EMAIL_CLASS":   email_cls,
-        "PIPELINE_EMAIL_ICON":    email_icon,
-        "DECISIONS_HTML":         _build_decisions_html(gpt_data.get("enriched_decisions", [])),
-        "TASKS_PENDING_CALLOUT":  tasks_pending_callout,
-        "TASK_ITEMS_HTML":        _build_task_items_html(tasks),
-        "TASK_ROWS_HTML":         _build_task_rows_html(tasks),
-        "ATTENDEE_ROWS_HTML":     _build_attendee_rows_html(attendees),
-        "ATTENDEE_TASK_ROWS_HTML":_build_attendee_task_rows(attendees, tasks),
-        "TRANSCRIPT_HTML":        _build_transcript_html(gpt_data.get("transcript_highlights", [])),
-        "NEXT_IMMEDIATE_HTML":    _build_step_items_html(next_steps.get("immediate", []), "#c92626"),
-        "NEXT_WEEK_HTML":         _build_step_items_html(next_steps.get("this_week", []), "#c97a00"),
-        "FOLLOWUP_HTML":          _build_followup_html(next_steps.get("follow_ups", [])),
-        "DELIVERABLES_HTML":      _build_deliverables_html(gpt_data.get("deliverables", [])),
-        "CURRENT_YEAR":           str(datetime.now().year),
+        "PIPELINE_SPEAKER_ID": _h(pipeline.get("speaker_id", "Completed")),
+        "PIPELINE_EXTRACTION": _h(pipeline.get("extraction", "Completed")),
+        "PIPELINE_EMAIL": _h(pipeline.get("email", "Not yet dispatched")),
+        "PIPELINE_EMAIL_CLASS": email_cls,
+        "PIPELINE_EMAIL_ICON": email_icon,
+        "DECISIONS_HTML": _build_decisions_html(gpt_data.get("enriched_decisions", [])),
+        "TASKS_PENDING_CALLOUT": tasks_pending_callout,
+        "TASK_ITEMS_HTML": _build_task_items_html(tasks),
+        "TASK_ROWS_HTML": _build_task_rows_html(tasks),
+        "ATTENDEE_ROWS_HTML": _build_attendee_rows_html(attendees),
+        "ATTENDEE_TASK_ROWS_HTML": _build_attendee_task_rows(attendees, tasks),
+        "TRANSCRIPT_HTML": _build_transcript_html(
+            gpt_data.get("transcript_highlights", [])
+        ),
+        "NEXT_IMMEDIATE_HTML": _build_step_items_html(
+            next_steps.get("immediate", []), "#c92626"
+        ),
+        "NEXT_WEEK_HTML": _build_step_items_html(
+            next_steps.get("this_week", []), "#c97a00"
+        ),
+        "FOLLOWUP_HTML": _build_followup_html(next_steps.get("follow_ups", [])),
+        "DELIVERABLES_HTML": _build_deliverables_html(gpt_data.get("deliverables", [])),
+        "CURRENT_YEAR": str(datetime.now().year),
     }
 
     for key, value in replacements.items():
