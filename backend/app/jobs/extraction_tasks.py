@@ -22,14 +22,18 @@ log = get_logger(__name__)
 async def _do_extract(meeting_id: str) -> str:
     """Core async extraction logic."""
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.azure_openai.client import \
-        azure_openai_client  # noqa: PLC0415
+    from app.integrations.azure_openai.client import (  # noqa: PLC0415
+        azure_openai_client,
+    )
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.service import (  # noqa: PLC0415
-        create_follow_up_tasks_from_extraction, create_tasks_from_extraction)
-    from app.modules.transcripts.service import \
-        get_formatted_transcript  # noqa: PLC0415
+        create_follow_up_tasks_from_extraction,
+        create_tasks_from_extraction,
+    )
+    from app.modules.transcripts.service import (  # noqa: PLC0415
+        get_formatted_transcript,
+    )
 
     mid = uuid.UUID(meeting_id)
 
@@ -127,8 +131,8 @@ async def _persist_insights(db, meeting_id: uuid.UUID, result) -> None:
     Follow-ups are now created as real Task records (task_type='follow_up')
     by create_follow_up_tasks_from_extraction — they are NOT stored here.
     """
-    from app.modules.insights.models import (MeetingDecision,  # noqa: PLC0415
-                                             MeetingRisk)
+    from app.modules.insights.models import MeetingDecision  # noqa: PLC0415
+    from app.modules.insights.models import MeetingRisk
 
     for dec in result.decisions:
         if dec.decision.strip():

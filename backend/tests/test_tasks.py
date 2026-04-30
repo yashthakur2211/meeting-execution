@@ -11,14 +11,17 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus, TaskStatus
-from app.integrations.azure_openai.schemas import (ExtractedTask,
-                                                   ExtractionResult)
+from app.integrations.azure_openai.schemas import ExtractedTask, ExtractionResult
 from app.modules.meetings.models import Meeting
 from app.modules.tasks.models import Task
-from app.modules.tasks.service import (apply_token_status_update,
-                                       approve_all_tasks, approve_task,
-                                       create_tasks_from_extraction,
-                                       generate_task_token, validate_token)
+from app.modules.tasks.service import (
+    apply_token_status_update,
+    approve_all_tasks,
+    approve_task,
+    create_tasks_from_extraction,
+    generate_task_token,
+    validate_token,
+)
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
 

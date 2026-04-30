@@ -29,12 +29,14 @@ from app.core.database import get_db
 from app.core.logging import get_logger
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.calendar import service
-from app.modules.calendar.schemas import (CalendarAuthUrlResponse,
-                                          CalendarEventListResponse,
-                                          CalendarEventResponse,
-                                          ConnectedAccountResponse,
-                                          ProcessEventResponse,
-                                          SyncResultResponse)
+from app.modules.calendar.schemas import (
+    CalendarAuthUrlResponse,
+    CalendarEventListResponse,
+    CalendarEventResponse,
+    ConnectedAccountResponse,
+    ProcessEventResponse,
+    SyncResultResponse,
+)
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
@@ -74,8 +76,9 @@ async def google_auth_url(current_user: CurrentUser) -> CalendarAuthUrlResponse:
             status_code=503, detail="Google Calendar integration is not configured."
         )
 
-    from app.integrations.google_calendar.client import \
-        GoogleCalendarClient  # noqa: PLC0415
+    from app.integrations.google_calendar.client import (  # noqa: PLC0415
+        GoogleCalendarClient,
+    )
 
     state = service.create_oauth_state(current_user.user_id)
     gc = GoogleCalendarClient(
@@ -93,8 +96,9 @@ async def google_callback(
     db: DbDep,
 ) -> RedirectResponse:
     """OAuth callback — exchange code, persist tokens, redirect to frontend."""
-    from app.integrations.google_calendar.client import \
-        GoogleCalendarClient  # noqa: PLC0415
+    from app.integrations.google_calendar.client import (  # noqa: PLC0415
+        GoogleCalendarClient,
+    )
 
     try:
         user_id = service.decode_oauth_state(state)
@@ -121,8 +125,9 @@ async def google_callback(
 
         # Kick off initial background sync
         try:
-            from app.jobs.calendar_sync_tasks import \
-                sync_user_calendars  # noqa: PLC0415
+            from app.jobs.calendar_sync_tasks import (  # noqa: PLC0415
+                sync_user_calendars,
+            )
 
             sync_user_calendars.delay(str(user_id))
         except Exception:  # noqa: BLE001
@@ -151,8 +156,9 @@ async def microsoft_auth_url(current_user: CurrentUser) -> CalendarAuthUrlRespon
             status_code=503, detail="Microsoft Calendar integration is not configured."
         )
 
-    from app.integrations.microsoft_graph.client import \
-        MicrosoftGraphClient  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import (  # noqa: PLC0415
+        MicrosoftGraphClient,
+    )
 
     state = service.create_oauth_state(current_user.user_id)
     mc = MicrosoftGraphClient(
@@ -171,8 +177,9 @@ async def microsoft_callback(
     state: str,
     db: DbDep,
 ) -> RedirectResponse:
-    from app.integrations.microsoft_graph.client import \
-        MicrosoftGraphClient  # noqa: PLC0415
+    from app.integrations.microsoft_graph.client import (  # noqa: PLC0415
+        MicrosoftGraphClient,
+    )
 
     try:
         user_id = service.decode_oauth_state(state)
@@ -200,8 +207,9 @@ async def microsoft_callback(
         await db.commit()
 
         try:
-            from app.jobs.calendar_sync_tasks import \
-                sync_user_calendars  # noqa: PLC0415
+            from app.jobs.calendar_sync_tasks import (  # noqa: PLC0415
+                sync_user_calendars,
+            )
 
             sync_user_calendars.delay(str(user_id))
         except Exception:  # noqa: BLE001

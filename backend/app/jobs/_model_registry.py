@@ -9,10 +9,10 @@ with cross-module FK relationships.  Import order follows FK dependencies.
 """
 
 from app.modules.attendance.models import Attendance
+
 # ruff: noqa: F401
 from app.modules.auth.models import User
-from app.modules.insights.models import (MeetingDecision, MeetingFollowUp,
-                                         MeetingRisk)
+from app.modules.insights.models import MeetingDecision, MeetingFollowUp, MeetingRisk
 from app.modules.meetings.models import Meeting
 from app.modules.recordings.models import Recording
 from app.modules.speakers.models import SpeakerMapping

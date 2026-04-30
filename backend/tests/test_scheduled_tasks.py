@@ -13,8 +13,11 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus, TaskStatus
-from app.jobs.scheduled_tasks import (_do_auto_complete, _do_cleanup_tokens,
-                                      _do_mark_overdue)
+from app.jobs.scheduled_tasks import (
+    _do_auto_complete,
+    _do_cleanup_tokens,
+    _do_mark_overdue,
+)
 from app.modules.meetings.models import Meeting
 from app.modules.tasks.models import SecureTaskToken, Task
 

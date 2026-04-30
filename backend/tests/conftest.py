@@ -7,22 +7,21 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker,
-                                    create_async_engine)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base, get_db
 from app.core.security import hash_password
 from app.main import create_app
 from app.modules.attendance.models import Attendance  # noqa: F401
+
 # ── Model imports ensure SQLite test DB creates all tables ────────────────────
 from app.modules.auth.models import User  # noqa: F401
 from app.modules.meetings.models import Meeting  # noqa: F401
 from app.modules.recordings.models import Recording  # noqa: F401
 from app.modules.speakers.models import SpeakerMapping  # noqa: F401
-from app.modules.summaries.models import (MeetingSummary,  # noqa: F401
-                                          SummaryShare)
-from app.modules.tasks.models import (SecureTaskToken, Task,  # noqa: F401
-                                      TaskUpdate)
+from app.modules.summaries.models import MeetingSummary  # noqa: F401
+from app.modules.summaries.models import SummaryShare
+from app.modules.tasks.models import SecureTaskToken, Task, TaskUpdate  # noqa: F401
 from app.modules.transcripts.models import TranscriptSegment  # noqa: F401
 
 # ── In-memory SQLite for tests (no Postgres needed) ───────────────────────────

@@ -4,8 +4,12 @@ No DB, no network — pure logic tests.
 """
 
 from app.integrations.azure_openai.prompts import (
-    _MAX_TRANSCRIPT_CHARS, build_user_prompt, deduplicate_decisions,
-    deduplicate_tasks, split_transcript_into_chunks)
+    _MAX_TRANSCRIPT_CHARS,
+    build_user_prompt,
+    deduplicate_decisions,
+    deduplicate_tasks,
+    split_transcript_into_chunks,
+)
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
 

@@ -18,10 +18,12 @@ from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.speakers import service
-from app.modules.speakers.schemas import (SpeakerMappingResponse,
-                                          SubmitMappingsRequest,
-                                          SubmitMappingsResponse,
-                                          UnmappedSpeakersResponse)
+from app.modules.speakers.schemas import (
+    SpeakerMappingResponse,
+    SubmitMappingsRequest,
+    SubmitMappingsResponse,
+    UnmappedSpeakersResponse,
+)
 
 router = APIRouter(prefix="/meetings/{meeting_id}/speakers", tags=["speakers"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]

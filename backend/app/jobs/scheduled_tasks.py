@@ -89,8 +89,9 @@ async def _do_auto_proceed(db: "AsyncSession | None" = None) -> dict:
     from app.common.enums import MeetingStatus  # noqa: PLC0415
     from app.config.constants import AUTO_PROCEED_HOURS  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
-    from app.modules.speakers.service import \
-        auto_proceed_with_generic_labels  # noqa: PLC0415
+    from app.modules.speakers.service import (  # noqa: PLC0415
+        auto_proceed_with_generic_labels,
+    )
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=AUTO_PROCEED_HOURS)
     proceeded = 0

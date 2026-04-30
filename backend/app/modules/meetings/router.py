@@ -4,35 +4,46 @@ import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import (APIRouter, Depends, File, HTTPException, Request,
-                     UploadFile, status)
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
-from app.config.constants import (MAX_AUDIO_SIZE_BYTES,
-                                  MAX_TRANSCRIPT_SIZE_BYTES,
-                                  SUPPORTED_AUDIO_FORMATS,
-                                  SUPPORTED_TRANSCRIPT_FORMATS)
+from app.config.constants import (
+    MAX_AUDIO_SIZE_BYTES,
+    MAX_TRANSCRIPT_SIZE_BYTES,
+    SUPPORTED_AUDIO_FORMATS,
+    SUPPORTED_TRANSCRIPT_FORMATS,
+)
 from app.core.database import get_db
 from app.integrations.storage.azure_blob import blob_storage
-from app.modules.attendance.schemas import (AttendanceListResponse,
-                                            AttendeeCreate)
-from app.modules.attendance.service import (list_attendees, parse_csv_file,
-                                            parse_excel_file, parse_ics_file,
-                                            upsert_attendees)
+from app.modules.attendance.schemas import AttendanceListResponse, AttendeeCreate
+from app.modules.attendance.service import (
+    list_attendees,
+    parse_csv_file,
+    parse_excel_file,
+    parse_ics_file,
+    upsert_attendees,
+)
 from app.modules.auth.dependencies import CurrentUser
-from app.modules.meetings.schemas import (CreateMeetingRequest,
-                                          DashboardStatsResponse,
-                                          DispatchOptions, MeetingListResponse,
-                                          MeetingResponse,
-                                          MeetingStatusResponse,
-                                          status_to_progress)
-from app.modules.meetings.service import (assert_owner, create_meeting,
-                                          get_dashboard_stats,
-                                          get_meeting_or_404, list_meetings,
-                                          set_status)
+from app.modules.meetings.schemas import (
+    CreateMeetingRequest,
+    DashboardStatsResponse,
+    DispatchOptions,
+    MeetingListResponse,
+    MeetingResponse,
+    MeetingStatusResponse,
+    status_to_progress,
+)
+from app.modules.meetings.service import (
+    assert_owner,
+    create_meeting,
+    get_dashboard_stats,
+    get_meeting_or_404,
+    list_meetings,
+    set_status,
+)
 from app.modules.recordings.schemas import UploadResponse
 from app.modules.recordings.service import create_recording
 
@@ -134,8 +145,9 @@ async def upload_recording(
     await set_status(db, meeting, MeetingStatus.PROCESSING)
 
     # ── Enqueue AI pipeline (imported here to avoid circular import) ───────
-    from app.workflows.processing_pipeline import \
-        start_processing_pipeline  # noqa: PLC0415
+    from app.workflows.processing_pipeline import (  # noqa: PLC0415
+        start_processing_pipeline,
+    )
 
     try:
         await start_processing_pipeline(str(meeting_id))
@@ -213,8 +225,7 @@ async def upload_transcript(
             await upsert_attendees(db, meeting_id, attendees)
 
     # ── Parse transcript file into segments ───────────────────────────────
-    from app.utils.transcript_parser import \
-        parse_transcript_file  # noqa: PLC0415
+    from app.utils.transcript_parser import parse_transcript_file  # noqa: PLC0415
 
     segments = parse_transcript_file(
         transcript_file.filename or f"transcript{suffix}", file_bytes
@@ -295,8 +306,9 @@ async def upload_transcript(
         await set_status(db, meeting, MeetingStatus.PROCESSING)
 
         # ── Enqueue extraction pipeline ────────────────────────────────────
-        from app.workflows.processing_pipeline import \
-            start_extraction_pipeline  # noqa: PLC0415
+        from app.workflows.processing_pipeline import (  # noqa: PLC0415
+            start_extraction_pipeline,
+        )
 
         try:
             await start_extraction_pipeline(str(meeting_id))
@@ -350,8 +362,7 @@ async def cancel_processing(
         )
 
     # ── Terminate the Durable Functions orchestration ─────────────────────────
-    from app.workflows.processing_pipeline import \
-        terminate_pipeline  # noqa: PLC0415
+    from app.workflows.processing_pipeline import terminate_pipeline  # noqa: PLC0415
 
     await terminate_pipeline(str(meeting_id))
 
@@ -412,13 +423,13 @@ async def get_summary_report(
     from sqlalchemy import select  # noqa: PLC0415
 
     from app.integrations.azure_openai.summary_prompts import (  # noqa: PLC0415
-        SUMMARY_SYSTEM_PROMPT, build_summary_user_prompt)
+        SUMMARY_SYSTEM_PROMPT,
+        build_summary_user_prompt,
+    )
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
-    from app.modules.summaries.report_builder import \
-        build_report_html  # noqa: PLC0415
+    from app.modules.summaries.report_builder import build_report_html  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
-    from app.modules.transcripts.models import \
-        TranscriptSegment  # noqa: PLC0415
+    from app.modules.transcripts.models import TranscriptSegment  # noqa: PLC0415
 
     meeting = await get_meeting_or_404(db, meeting_id)
     await assert_owner(meeting, current_user.user_id)
@@ -479,8 +490,7 @@ async def get_summary_report(
         try:
             from openai import AsyncAzureOpenAI  # noqa: PLC0415
 
-            from app.config.settings import \
-                settings as _settings  # noqa: PLC0415
+            from app.config.settings import settings as _settings  # noqa: PLC0415
 
             _client = AsyncAzureOpenAI(
                 azure_endpoint=_settings.AZURE_OPENAI_ENDPOINT,
@@ -564,8 +574,8 @@ async def get_insights(
 
     from sqlalchemy import select  # noqa: PLC0415
 
-    from app.modules.insights.models import (MeetingDecision,  # noqa: PLC0415
-                                             MeetingFollowUp, MeetingRisk)
+    from app.modules.insights.models import MeetingDecision  # noqa: PLC0415
+    from app.modules.insights.models import MeetingFollowUp, MeetingRisk
 
     dec_result = await db.execute(
         select(MeetingDecision)

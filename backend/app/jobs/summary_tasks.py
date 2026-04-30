@@ -46,8 +46,7 @@ async def _do_generate_summary(meeting_id: str, summary_text: str = "") -> str:
             return meeting_id
 
         # Avoid duplicates on retry
-        from app.modules.summaries.models import \
-            MeetingSummary  # noqa: PLC0415
+        from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
 
         existing = await db.execute(
             select(MeetingSummary).where(MeetingSummary.meeting_id == mid)

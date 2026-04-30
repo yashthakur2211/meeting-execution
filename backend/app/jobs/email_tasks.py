@@ -47,10 +47,12 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
     from app.common.enums import MeetingStatus, TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
     from app.integrations.email.templates import (  # noqa: PLC0415
-        render_meeting_summary, render_task_assignment)
+        render_meeting_summary,
+        render_task_assignment,
+    )
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.auth.models import User  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
@@ -190,8 +192,7 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
 
         # ── Meeting summary email → all attendees ───────────────────────────────
         if send_summary:
-            from app.modules.summaries.models import \
-                MeetingSummary  # noqa: PLC0415
+            from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
 
             summary_result = await db.execute(
                 select(MeetingSummary).where(MeetingSummary.meeting_id == mid)
@@ -240,10 +241,10 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
         # ── Full meeting report → organizer only (attached as HTML file) ──────────
         if send_report and organizer_email:
             try:
-                from app.modules.summaries.models import \
-                    MeetingSummary  # noqa: PLC0415
-                from app.modules.summaries.report_builder import \
-                    build_report_html  # noqa: PLC0415
+                from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
+                from app.modules.summaries.report_builder import (  # noqa: PLC0415
+                    build_report_html,
+                )
 
                 summary_result = await db.execute(
                     select(MeetingSummary).where(MeetingSummary.meeting_id == mid)
@@ -284,9 +285,12 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
                 import json as _json  # noqa: PLC0415
 
                 from app.integrations.azure_openai.summary_prompts import (  # noqa: PLC0415
-                    SUMMARY_SYSTEM_PROMPT, build_summary_user_prompt)
-                from app.modules.transcripts.models import \
-                    TranscriptSegment  # noqa: PLC0415
+                    SUMMARY_SYSTEM_PROMPT,
+                    build_summary_user_prompt,
+                )
+                from app.modules.transcripts.models import (  # noqa: PLC0415
+                    TranscriptSegment,
+                )
 
                 seg_result = await db.execute(
                     select(TranscriptSegment)
@@ -318,8 +322,9 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
                     try:
                         from openai import AsyncAzureOpenAI  # noqa: PLC0415
 
-                        from app.config.settings import \
-                            settings as _cfg  # noqa: PLC0415
+                        from app.config.settings import (  # noqa: PLC0415
+                            settings as _cfg,
+                        )
 
                         _oai = AsyncAzureOpenAI(
                             azure_endpoint=_cfg.AZURE_OPENAI_ENDPOINT,
@@ -383,8 +388,7 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
                 # Try WeasyPrint for PDF (works on Linux/Docker in production).
                 # Falls back to ZIP on Windows dev where GTK libraries are missing.
                 try:
-                    from weasyprint import \
-                        HTML as _WeasyprintHTML  # noqa: PLC0415
+                    from weasyprint import HTML as _WeasyprintHTML  # noqa: PLC0415
 
                     attach_bytes = _WeasyprintHTML(string=report_html_str).write_pdf()
                     attach_filename = f"MeetExec_Report_{safe_title}.pdf"
@@ -493,10 +497,9 @@ async def _do_send_reminders(days_before: int) -> dict:
     from app.common.enums import TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
-    from app.integrations.email.templates import \
-        render_task_reminder  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import render_task_reminder  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
     from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
@@ -535,8 +538,7 @@ async def _do_send_reminders(days_before: int) -> dict:
                 continue
 
             # Build name lookup for this meeting
-            from app.modules.attendance.models import \
-                Attendance  # noqa: PLC0415
+            from app.modules.attendance.models import Attendance  # noqa: PLC0415
 
             att_rows = await db.execute(
                 select(Attendance).where(Attendance.meeting_id == meeting_id_val)
@@ -614,10 +616,11 @@ async def _do_send_followup_reminders() -> dict:
     from app.common.enums import TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
-    from app.integrations.email.templates import \
-        render_followup_checkin  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_followup_checkin,
+    )
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
     from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
@@ -733,10 +736,11 @@ async def _do_send_followup_halftime_reminders() -> dict:
     from app.common.enums import TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
-    from app.integrations.email.templates import \
-        render_followup_halftime_reminder  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_followup_halftime_reminder,
+    )
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
     from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
@@ -872,10 +876,11 @@ async def _do_escalate_overdue_followups() -> dict:
     from app.common.enums import TaskStatus  # noqa: PLC0415
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
-    from app.integrations.email.templates import \
-        render_followup_escalation  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import (  # noqa: PLC0415
+        render_followup_escalation,
+    )
     from app.modules.auth.models import User  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
@@ -978,10 +983,9 @@ async def _do_notify_proof_submitted(task_id: str) -> dict:
 
     from app.config.settings import settings  # noqa: PLC0415
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
-    from app.integrations.email.client import (EmailMessage,  # noqa: PLC0415
-                                               email_client)
-    from app.integrations.email.templates import \
-        render_proof_submitted  # noqa: PLC0415
+    from app.integrations.email.client import EmailMessage  # noqa: PLC0415
+    from app.integrations.email.client import email_client
+    from app.integrations.email.templates import render_proof_submitted  # noqa: PLC0415
     from app.modules.auth.models import User  # noqa: PLC0415
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415

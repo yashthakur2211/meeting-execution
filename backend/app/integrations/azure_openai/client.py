@@ -12,20 +12,26 @@ from __future__ import annotations
 import json
 
 import httpx
-from openai import (APIConnectionError, APIStatusError, AsyncAzureOpenAI,
-                    RateLimitError)
+from openai import APIConnectionError, APIStatusError, AsyncAzureOpenAI, RateLimitError
 
 from app.config.settings import settings
 from app.core.logging import get_logger
 from app.integrations.azure_openai.prompts import (
-    SYSTEM_PROMPT, build_chunk_user_prompt, build_user_prompt,
-    deduplicate_decisions, deduplicate_list, deduplicate_tasks,
-    split_transcript_into_chunks)
-from app.integrations.azure_openai.schemas import (ExtractedDecision,
-                                                   ExtractedFollowUp,
-                                                   ExtractedRisk,
-                                                   ExtractedTask,
-                                                   ExtractionResult)
+    SYSTEM_PROMPT,
+    build_chunk_user_prompt,
+    build_user_prompt,
+    deduplicate_decisions,
+    deduplicate_list,
+    deduplicate_tasks,
+    split_transcript_into_chunks,
+)
+from app.integrations.azure_openai.schemas import (
+    ExtractedDecision,
+    ExtractedFollowUp,
+    ExtractedRisk,
+    ExtractedTask,
+    ExtractionResult,
+)
 
 log = get_logger(__name__)
 

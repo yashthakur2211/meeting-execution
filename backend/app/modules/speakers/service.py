@@ -17,8 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import MeetingStatus
 from app.core.logging import get_logger
 from app.modules.speakers.models import SpeakerMapping
-from app.modules.speakers.schemas import (MappingResult, SpeakerSample,
-                                          UnmappedSpeaker)
+from app.modules.speakers.schemas import MappingResult, SpeakerSample, UnmappedSpeaker
 from app.modules.transcripts.models import TranscriptSegment
 
 log = get_logger(__name__)

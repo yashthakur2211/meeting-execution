@@ -9,11 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
-from app.modules.transcripts.schemas import (FormattedTranscriptResponse,
-                                             TranscriptListResponse,
-                                             TranscriptSegmentResponse)
-from app.modules.transcripts.service import (get_formatted_transcript,
-                                             get_segments, get_unique_speakers)
+from app.modules.transcripts.schemas import (
+    FormattedTranscriptResponse,
+    TranscriptListResponse,
+    TranscriptSegmentResponse,
+)
+from app.modules.transcripts.service import (
+    get_formatted_transcript,
+    get_segments,
+    get_unique_speakers,
+)
 
 router = APIRouter(prefix="/meetings", tags=["transcripts"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]

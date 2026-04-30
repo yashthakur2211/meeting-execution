@@ -11,10 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import MeetingStatus
 from app.modules.meetings.models import Meeting
 from app.modules.speakers.models import SpeakerMapping
-from app.modules.speakers.service import (get_all_speaker_labels,
-                                          get_existing_mappings,
-                                          get_unmapped_speakers,
-                                          submit_mappings)
+from app.modules.speakers.service import (
+    get_all_speaker_labels,
+    get_existing_mappings,
+    get_unmapped_speakers,
+    submit_mappings,
+)
 from app.modules.transcripts.models import TranscriptSegment
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
