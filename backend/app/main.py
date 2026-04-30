@@ -112,6 +112,7 @@ def create_app() -> FastAPI:
 
     app.include_router(speakers_router)
 
+<<<<<<< HEAD
     from app.modules.calendar.router import router as calendar_router  # noqa: PLC0415
 
     app.include_router(calendar_router)
@@ -119,6 +120,8 @@ def create_app() -> FastAPI:
     from app.modules.subscription.router import router as subscription_router  # noqa: PLC0415
     app.include_router(subscription_router)
 
+=======
+>>>>>>> 5fd675c45c08beec6f72ed8326bc851513e11cc6
     # Modules to add in later phases:
     #   Phase 7: email dispatch
     #   Phase 12: summaries

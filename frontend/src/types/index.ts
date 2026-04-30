@@ -138,6 +138,7 @@ export interface TokenValidationResponse {
   expected_outcome: string | null
 }
 
+<<<<<<< HEAD
 // ── Calendar integration ───────────────────────────────────────────────────────
 
 export type CalendarProvider = 'google' | 'microsoft'
@@ -276,6 +277,8 @@ export interface CurrentSubscription {
   usage: UsageSummary
 }
 
+=======
+>>>>>>> 5fd675c45c08beec6f72ed8326bc851513e11cc6
 // ── UI helpers ─────────────────────────────────────────────────────────────────
 
 export type BadgeVariant =

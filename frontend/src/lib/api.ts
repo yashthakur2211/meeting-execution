@@ -218,6 +218,7 @@ export const speakersApi = {
   ) => api.post(`/meetings/${meetingId}/speakers/mappings`, { mappings }),
 }
 
+<<<<<<< HEAD
 export const calendarApi = {
   // Connected accounts
   listAccounts: () =>
@@ -266,6 +267,8 @@ export const subscriptionApi = {
     api.post('/subscription/check-feature', { feature }),
 }
 
+=======
+>>>>>>> 5fd675c45c08beec6f72ed8326bc851513e11cc6
 export const tasksApi = {
   list: (meetingId: string, page = 1, pageSize = 50) =>
     api.get(`/meetings/${meetingId}/tasks`, {

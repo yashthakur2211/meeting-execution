@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
+<<<<<<< HEAD
   Zap, LayoutDashboard, Calendar, CalendarDays, CreditCard, LogOut,
+=======
+  Zap, LayoutDashboard, Calendar, Settings, LogOut,
+>>>>>>> 5fd675c45c08beec6f72ed8326bc851513e11cc6
   ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
@@ -200,10 +204,16 @@ export function Layout() {
           gap: 2,
         }}>
           {collapsed && <div style={{ height: 8 }} />}
+<<<<<<< HEAD
           <SidebarNavItem to="/dashboard"       label="Dashboard" icon={LayoutDashboard} collapsed={collapsed} />
           <SidebarNavItem to="/meetings"        label="Meetings"  icon={Calendar}       collapsed={collapsed} />
           <SidebarNavItem to="/calendar"        label="Calendar"  icon={CalendarDays}   collapsed={collapsed} />
           <SidebarNavItem to="/settings/billing" label="Billing"  icon={CreditCard}     collapsed={collapsed} />
+=======
+          <SidebarNavItem to="/dashboard" label="Dashboard" icon={LayoutDashboard} collapsed={collapsed} />
+          <SidebarNavItem to="/meetings"  label="Meetings"  icon={Calendar}         collapsed={collapsed} />
+          <SidebarNavItem to="/settings"  label="Settings"  icon={Settings}         collapsed={collapsed} disabled />
+>>>>>>> 5fd675c45c08beec6f72ed8326bc851513e11cc6
         </nav>
 
         {/* Usage meter — hidden when collapsed */}
