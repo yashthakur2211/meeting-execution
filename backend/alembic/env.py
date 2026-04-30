@@ -19,7 +19,6 @@ from app.modules.transcripts.models import TranscriptSegment  # noqa: F401  Phas
 from app.modules.speakers.models import SpeakerMapping  # noqa: F401  Phase 4
 from app.modules.tasks.models import Task, TaskUpdate, SecureTaskToken  # noqa: F401  Phase 5
 from app.modules.summaries.models import MeetingSummary, SummaryShare  # noqa: F401  Phase 5
-from app.modules.calendar.models import ConnectedAccount, CalendarEvent, CalendarParticipant  # noqa: F401  Calendar integration
 
 config = context.config
 config.set_main_option("sqlalchemy.url", str(settings.safe_database_url))

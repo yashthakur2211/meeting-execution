@@ -1,8 +1,8 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Zap, Mic, CheckCircle2, Mail, Eye, EyeOff, ArrowRight, Check } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Zap, Mic, CheckCircle2, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { useAuthStore, type AuthUser } from '@/store/authStore'
 import { useAuth } from '@/hooks/useAuth'
 import { authApi } from '@/lib/api'
@@ -15,152 +15,6 @@ import {
 interface FormData {
   email:    string
   password: string
-}
-
-const FEATURES_LIST = [
-  { icon: Mic,          bg: 'bg-violet-50 border-violet-100',  iconColor: 'text-violet-500',  text: 'Transcribe recordings with speaker diarization' },
-  { icon: CheckCircle2, bg: 'bg-emerald-50 border-emerald-100', iconColor: 'text-emerald-500', text: 'Extract action items automatically with GPT-4o'  },
-  { icon: Mail,         bg: 'bg-sky-50 border-sky-100',         iconColor: 'text-sky-500',     text: 'Send personalised task emails to each assignee'  },
-]
-
-const TESTIMONIALS = [
-  { quote: 'MeetExec cut our post-meeting follow-up time from 2 hours to 5 minutes.', name: 'Sarah Chen',   role: 'Head of Product · Acme Corp',      initials: 'SC', gradient: 'from-brand-500 to-cyan-500'   },
-  { quote: 'Zero dropped action items since we switched. The AI accuracy is remarkable.', name: 'James Park', role: 'Engineering Manager · Cloudbase',  initials: 'JP', gradient: 'from-cyan-500 to-sky-500'     },
-  { quote: "Our weekly standups became 30% shorter because everyone already knows what they own.", name: 'Priya Nair', role: 'VP Ops · TechScale', initials: 'PN', gradient: 'from-sky-500 to-brand-600' },
-]
-
-function AnimatedFeatureSteps() {
-  const [activeStep, setActiveStep] = useState(0)
-  const [progress, setProgress] = useState(0)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    const STEP_DURATION = 3000
-    const TICK = 50
-
-    const startProgress = () => {
-      setProgress(0)
-      if (progressRef.current) clearInterval(progressRef.current)
-      progressRef.current = setInterval(() => {
-        setProgress((p) => Math.min(p + (100 * TICK) / STEP_DURATION, 100))
-      }, TICK)
-    }
-
-    startProgress()
-    intervalRef.current = setInterval(() => {
-      setActiveStep((s) => {
-        const next = (s + 1) % FEATURES_LIST.length
-        startProgress()
-        return next
-      })
-    }, STEP_DURATION)
-
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-      if (progressRef.current) clearInterval(progressRef.current)
-    }
-  }, [])
-
-  return (
-    <div className="mt-10 space-y-0">
-      {FEATURES_LIST.map(({ icon: Icon, bg, iconColor, text }, i) => {
-        const isActive    = i === activeStep
-        const isCompleted = i < activeStep || (activeStep === 0 && i === FEATURES_LIST.length - 1 && progress > 90)
-        const isLast      = i === FEATURES_LIST.length - 1
-
-        return (
-          <div key={text} className="flex gap-4">
-            {/* Left rail: icon + connector */}
-            <div className="flex flex-col items-center">
-              <div className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all duration-500 ${
-                isActive    ? `${bg} ${iconColor} border-current shadow-sm scale-110`
-                : isCompleted ? 'bg-brand-50 border-brand-200 text-brand-500'
-                : 'bg-slate-50 border-slate-200 text-slate-400'
-              }`}>
-                {isCompleted && !isActive
-                  ? <Check size={15} strokeWidth={3} />
-                  : <Icon size={16} />
-                }
-                {/* Pulse ring when active */}
-                {isActive && (
-                  <span className="absolute inset-0 rounded-xl animate-ping opacity-20 bg-current" />
-                )}
-              </div>
-
-              {/* Vertical connector with fill animation */}
-              {!isLast && (
-                <div className="relative my-1 w-px flex-1 overflow-hidden bg-slate-200" style={{ minHeight: 28 }}>
-                  <motion.div
-                    className="absolute top-0 w-full bg-brand-400"
-                    initial={{ height: '0%' }}
-                    animate={{ height: isCompleted ? '100%' : isActive ? `${progress}%` : '0%' }}
-                    transition={{ duration: 0.05, ease: 'linear' }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Content */}
-            <div className={`pb-6 transition-all duration-300 ${isActive ? 'opacity-100' : 'opacity-50'}`}>
-              <p className={`text-sm font-semibold transition-colors duration-300 ${isActive ? 'text-tx-primary' : 'text-tx-body'}`}>
-                {text}
-              </p>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function RotatingTestimonial() {
-  const [index, setIndex] = useState(0)
-
-  useEffect(() => {
-    const t = setInterval(() => setIndex((i) => (i + 1) % TESTIMONIALS.length), 5000)
-    return () => clearInterval(t)
-  }, [])
-
-  const t = TESTIMONIALS[index]
-
-  return (
-    <div className="mt-10 rounded-2xl border border-app-border bg-app-surface/60 p-5 min-h-[110px] relative overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.35, ease: 'easeInOut' }}
-        >
-          <p className="text-sm italic text-tx-body leading-relaxed">
-            "{t.quote}"
-          </p>
-          <div className="mt-3 flex items-center gap-2.5">
-            <div className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br ${t.gradient} text-xs font-bold text-white`}>
-              {t.initials}
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-tx-primary">{t.name}</div>
-              <div className="text-xs text-tx-muted">{t.role}</div>
-            </div>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Dot indicators */}
-      <div className="mt-3 flex gap-1.5">
-        {TESTIMONIALS.map((_, i) => (
-          <button
-            key={i}
-            onClick={() => setIndex(i)}
-            className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? 'w-4 bg-brand-500' : 'w-1.5 bg-slate-300'}`}
-          />
-        ))}
-      </div>
-    </div>
-  )
 }
 
 function getErrorMessage(error: unknown): string {
@@ -266,8 +120,33 @@ export function LoginPage() {
             AI-powered transcription, task extraction, and automatic follow-up — so nothing slips through the cracks.
           </p>
 
-          <AnimatedFeatureSteps />
-          <RotatingTestimonial />
+          <div className="mt-10 space-y-4">
+            {[
+              { icon: Mic,          color: 'bg-violet-500/15 text-violet-400',  text: 'Transcribe recordings with speaker diarization' },
+              { icon: CheckCircle2, color: 'bg-emerald-500/15 text-emerald-400',text: 'Extract action items automatically with GPT-4o'  },
+              { icon: Mail,         color: 'bg-brand-500/15 text-brand-400',    text: 'Send personalised task emails to each assignee'  },
+            ].map(({ icon: Icon, color, text }) => (
+              <div key={text} className="flex items-center gap-4">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                  <Icon size={16} />
+                </div>
+                <span className="text-sm text-tx-body">{text}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-10 rounded-2xl border border-app-border bg-app-surface/60 p-5">
+            <p className="text-sm italic text-tx-body leading-relaxed">
+              "MeetExec cut our post-meeting follow-up time from 2 hours to 5 minutes."
+            </p>
+            <div className="mt-3 flex items-center gap-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">SC</div>
+              <div>
+                <div className="text-xs font-semibold text-tx-primary">Sarah Chen</div>
+                <div className="text-xs text-tx-muted">Head of Product · Acme Corp</div>
+              </div>
+            </div>
+          </div>
         </motion.div>
 
         <p className="text-xs text-tx-disabled relative">© 2025 MeetExec. All rights reserved.</p>

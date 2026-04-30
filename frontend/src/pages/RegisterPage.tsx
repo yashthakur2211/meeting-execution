@@ -1,7 +1,7 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Zap, Eye, EyeOff, ArrowRight, Check, Mail } from 'lucide-react'
 import { useAuthStore, type AuthUser } from '@/store/authStore'
 import { useAuth } from '@/hooks/useAuth'
@@ -26,147 +26,10 @@ function getErrorMessage(error: unknown): string {
 }
 
 const STEPS = [
-  { step: '01', label: 'Upload your recording', desc: 'MP3, MP4, WAV, WEBM — up to 500 MB'             },
-  { step: '02', label: 'AI extracts tasks',     desc: 'GPT-4o identifies action items & owners'         },
-  { step: '03', label: 'Emails go out',         desc: 'Each assignee gets a personalised task link'     },
+  { step: '01', label: 'Upload your recording', desc: 'MP3, MP4, WAV, WEBM — up to 500 MB' },
+  { step: '02', label: 'AI extracts tasks',     desc: 'GPT-4o identifies action items & owners' },
+  { step: '03', label: 'Emails go out',         desc: 'Each assignee gets a personalised task link' },
 ]
-
-const REG_TESTIMONIALS = [
-  { quote: 'Getting started took 3 minutes. First meeting processed itself.',         name: 'Tom Burch',  role: 'CTO · LayerStack',     initials: 'TB', gradient: 'from-brand-500 to-cyan-500'  },
-  { quote: "Every action item from the kickoff was in my team's inbox before EOD.",   name: 'Lena Vogel', role: 'PMO · BrightPath',     initials: 'LV', gradient: 'from-cyan-500 to-sky-500'    },
-  { quote: 'I used to spend an hour writing meeting notes. Now zero.',                name: 'Dev Patel',  role: 'Founder · SyncForge',  initials: 'DP', gradient: 'from-sky-500 to-brand-600'   },
-]
-
-function AnimatedSteps() {
-  const [activeStep, setActiveStep] = useState(0)
-  const [progress, setProgress] = useState(0)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    const STEP_DURATION = 3000
-    const TICK = 50
-
-    const startProgress = () => {
-      setProgress(0)
-      if (progressRef.current) clearInterval(progressRef.current)
-      progressRef.current = setInterval(() => {
-        setProgress((p) => Math.min(p + (100 * TICK) / STEP_DURATION, 100))
-      }, TICK)
-    }
-
-    startProgress()
-    intervalRef.current = setInterval(() => {
-      setActiveStep((s) => {
-        const next = (s + 1) % STEPS.length
-        startProgress()
-        return next
-      })
-    }, STEP_DURATION)
-
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-      if (progressRef.current) clearInterval(progressRef.current)
-    }
-  }, [])
-
-  return (
-    <div className="mt-10 space-y-0">
-      {STEPS.map(({ step, label, desc }, i) => {
-        const isActive    = i === activeStep
-        const isCompleted = i < activeStep
-        const isLast      = i === STEPS.length - 1
-
-        return (
-          <div key={step} className="flex gap-4">
-            <div className="flex flex-col items-center">
-              {/* Step circle */}
-              <div className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-500 ${
-                isActive
-                  ? 'border-brand-500 bg-brand-500 text-white scale-110 shadow-[0_0_0_4px_rgba(37,99,235,0.15)]'
-                  : isCompleted
-                  ? 'border-brand-300 bg-brand-50 text-brand-600'
-                  : 'border-slate-200 bg-white text-slate-400'
-              }`}>
-                {isCompleted ? <Check size={14} strokeWidth={3} /> : step}
-                {isActive && (
-                  <span className="absolute inset-0 rounded-full animate-ping opacity-25 bg-brand-500" />
-                )}
-              </div>
-
-              {/* Connector line with fill */}
-              {!isLast && (
-                <div className="relative my-1 w-0.5 flex-1 overflow-hidden rounded-full bg-slate-200" style={{ minHeight: 28 }}>
-                  <motion.div
-                    className="absolute top-0 w-full rounded-full bg-brand-400"
-                    initial={{ height: '0%' }}
-                    animate={{ height: isCompleted ? '100%' : isActive ? `${progress}%` : '0%' }}
-                    transition={{ duration: 0.05, ease: 'linear' }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Text */}
-            <div className={`pb-7 transition-all duration-300 ${isActive ? 'opacity-100' : 'opacity-45'}`}>
-              <p className={`text-sm font-semibold transition-colors duration-300 ${isActive ? 'text-tx-primary' : 'text-tx-body'}`}>
-                {label}
-              </p>
-              <p className={`text-xs mt-0.5 transition-colors duration-300 ${isActive ? 'text-tx-body' : 'text-tx-muted'}`}>
-                {desc}
-              </p>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function RotatingTestimonialReg() {
-  const [index, setIndex] = useState(0)
-
-  useEffect(() => {
-    const t = setInterval(() => setIndex((i) => (i + 1) % REG_TESTIMONIALS.length), 5000)
-    return () => clearInterval(t)
-  }, [])
-
-  const t = REG_TESTIMONIALS[index]
-
-  return (
-    <div className="mt-6 rounded-2xl border border-app-border bg-app-surface/60 p-5 min-h-[100px] relative overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.35, ease: 'easeInOut' }}
-        >
-          <p className="text-sm italic text-tx-body leading-relaxed">"{t.quote}"</p>
-          <div className="mt-3 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br ${t.gradient} text-xs font-bold text-white`}>
-                {t.initials}
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-tx-primary">{t.name}</div>
-                <div className="text-xs text-tx-muted">{t.role}</div>
-              </div>
-            </div>
-            <div className="flex gap-1.5">
-              {REG_TESTIMONIALS.map((_, i) => (
-                <button key={i} onClick={() => setIndex(i)}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? 'w-4 bg-brand-500' : 'w-1.5 bg-slate-300'}`}
-                />
-              ))}
-            </div>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  )
-}
 
 export function RegisterPage() {
   const { register: registerUser, isRegistering, registerError } = useAuth()
@@ -305,8 +168,36 @@ export function RegisterPage() {
             Join teams that never let a meeting action item fall through the cracks again.
           </p>
 
-          <AnimatedSteps />
-          <RotatingTestimonialReg />
+          {/* Steps */}
+          <div className="mt-10 space-y-0">
+            {STEPS.map(({ step, label, desc }, i) => (
+              <div key={step} className="flex gap-4">
+                <div className="flex flex-col items-center">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-200 bg-brand-50 text-xs font-bold text-brand-600">
+                    {step}
+                  </div>
+                  {i < STEPS.length - 1 && (
+                    <div className="w-px flex-1 bg-gradient-to-b from-brand-700/30 to-transparent my-1" style={{ minHeight: 28 }} />
+                  )}
+                </div>
+                <div className="pb-6">
+                  <p className="text-sm font-semibold text-tx-primary">{label}</p>
+                  <p className="text-xs text-tx-muted mt-0.5">{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Free plan features */}
+          <div className="rounded-2xl border border-app-border bg-app-surface/60 p-5">
+            <div className="text-xs font-semibold uppercase tracking-widest text-tx-muted mb-3">Included on free plan</div>
+            {['5 meetings per month', 'AI task extraction', 'Email notifications', '7-day history'].map((f) => (
+              <div key={f} className="flex items-center gap-2.5 py-1">
+                <Check size={12} className="text-emerald-400 shrink-0" />
+                <span className="text-sm text-tx-body">{f}</span>
+              </div>
+            ))}
+          </div>
         </motion.div>
 
         <p className="text-xs text-tx-disabled relative">© 2025 MeetExec. All rights reserved.</p>
