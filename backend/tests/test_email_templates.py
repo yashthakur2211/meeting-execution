@@ -79,8 +79,9 @@ class TestRenderTaskAssignment:
             organizer_name="Bob",
             frontend_url="http://localhost:5173",
         )
-        assert tasks[0]["done_url"] in html
-        assert tasks[0]["blocked_url"] in html
+        # Jinja2 HTML-escapes & to &amp; in href attributes
+        assert tasks[0]["done_url"].replace("&", "&amp;") in html
+        assert tasks[0]["blocked_url"].replace("&", "&amp;") in html
 
     def test_plain_text_contains_task_description(self):
         tasks = _make_tasks(1)
@@ -192,4 +193,5 @@ class TestRenderTaskReminder:
             days_until_due=3,
             frontend_url="http://localhost:5173",
         )
-        assert tasks[0]["done_url"] in html
+        # Jinja2 HTML-escapes & to &amp; in href attributes
+        assert tasks[0]["done_url"].replace("&", "&amp;") in html

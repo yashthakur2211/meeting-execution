@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus, TaskStatus
 from app.integrations.azure_openai.schemas import ExtractedTask, ExtractionResult
+from app.modules.auth.models import User
 from app.modules.meetings.models import Meeting
 from app.modules.tasks.models import Task
 from app.modules.tasks.service import (
@@ -320,13 +321,14 @@ class TestSecureTokens:
 class TestTasksApi:
     @pytest_asyncio.fixture
     async def meeting_with_tasks(
-        self, db_session: AsyncSession, organizer_headers: dict
+        self, db_session: AsyncSession, organizer_user: User
     ) -> dict:
-        """Create a meeting and two approved tasks via DB, return meeting data."""
+        """Create a meeting and two pending tasks via DB, return meeting data."""
         meeting = Meeting(
             meeting_id=uuid.uuid4(),
             title="API Test Meeting",
             status=MeetingStatus.NEEDS_REVIEW.value,
+            organizer_id=organizer_user.user_id,
         )
         db_session.add(meeting)
         for i, conf in enumerate([0.9, 0.5]):

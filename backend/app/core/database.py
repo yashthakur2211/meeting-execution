@@ -15,7 +15,7 @@ def _connect_args() -> dict:
     Azure Database for PostgreSQL Flexible Server enforces SSL by default.
     Detected by DB_HOST being set (Azure) or 'azure.com' in the URL.
     """
-    url = settings.safe_database_url
+    url = str(settings.safe_database_url)
     if settings.DB_HOST or "azure.com" in url or "ssl=require" in url:
         return {"ssl": "require"}
     return {}
@@ -23,7 +23,7 @@ def _connect_args() -> dict:
 
 # ── Engine ─────────────────────────────────────────────────────────────────────
 _db_url = settings.safe_database_url
-_is_sqlite = _db_url.startswith("sqlite")
+_is_sqlite = str(_db_url).startswith("sqlite")
 _engine_kwargs: dict = {"echo": not settings.is_production}
 if _is_sqlite:
     from sqlalchemy.pool import StaticPool  # noqa: PLC0415

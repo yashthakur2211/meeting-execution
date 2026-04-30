@@ -9,6 +9,7 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
+from app.modules.auth.models import User
 from app.modules.meetings.models import Meeting
 from app.modules.speakers.models import SpeakerMapping
 from app.modules.speakers.service import (
@@ -199,11 +200,14 @@ class TestSubmitMappings:
 
 class TestSpeakersApi:
     @pytest_asyncio.fixture
-    async def meeting_with_segments(self, db_session: AsyncSession) -> Meeting:
+    async def meeting_with_segments(
+        self, db_session: AsyncSession, organizer_user: User
+    ) -> Meeting:
         m = Meeting(
             meeting_id=uuid.uuid4(),
             title="API Speaker Test",
             status=MeetingStatus.NEEDS_SPEAKER_MAPPING.value,
+            organizer_id=organizer_user.user_id,
         )
         db_session.add(m)
         for label in ["Speaker_1", "Speaker_2"]:

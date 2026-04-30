@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -16,7 +16,7 @@ class Task(Base):
 
     task_id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
-        server_default="gen_random_uuid()",
+        default=uuid.uuid4,
     )
     meeting_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("meetings.meeting_id", ondelete="CASCADE"),
@@ -61,7 +61,10 @@ class Task(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.user_id", ondelete="SET NULL"),
     )
-    created_at: Mapped[datetime] = mapped_column(server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
 
     # relationships
     updates: Mapped[list[TaskUpdate]] = relationship(
@@ -83,7 +86,7 @@ class TaskUpdate(Base):
 
     update_id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
-        server_default="gen_random_uuid()",
+        default=uuid.uuid4,
     )
     task_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("tasks.task_id", ondelete="CASCADE"),
@@ -94,7 +97,10 @@ class TaskUpdate(Base):
     new_status: Mapped[str] = mapped_column(String(50), nullable=False)
     comment: Mapped[str | None] = mapped_column(Text)
     updated_by: Mapped[str | None] = mapped_column(String(255))
-    updated_at: Mapped[datetime] = mapped_column(server_default="now()")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
 
     task: Mapped[Task] = relationship("Task", back_populates="updates")
 
@@ -119,7 +125,8 @@ class SecureTaskToken(Base):
     )
     is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
     )
 
     task: Mapped[Task] = relationship("Task", back_populates="tokens")

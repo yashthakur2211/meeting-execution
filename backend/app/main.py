@@ -120,17 +120,14 @@ def create_app() -> FastAPI:
     #   Phase 7: email dispatch
     #   Phase 12: summaries
 
+    # ── Health check ───────────────────────────────────────────────────────
+    @app.get("/health", tags=["system"])
+    async def health() -> dict[str, str]:
+        """Liveness probe — returns 200 when the app is running."""
+        return {"status": "ok", "version": "0.1.0"}
+
     return app
 
 
 # ── Module-level app instance (used by uvicorn) ────────────────────────────────
 app = create_app()
-
-
-# ── Health check ───────────────────────────────────────────────────────────────
-
-
-@app.get("/health", tags=["system"])
-async def health() -> dict[str, str]:
-    """Liveness probe — returns 200 when the app is running."""
-    return {"status": "ok", "version": "0.1.0"}

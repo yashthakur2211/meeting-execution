@@ -175,6 +175,8 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
 
         if db is None:
             await session.commit()
+        else:
+            await session.flush()  # make ORM updates visible in the test session
 
     return {"auto_completed": completed_count}
 
@@ -187,8 +189,7 @@ async def _do_cleanup_tokens(db: "AsyncSession | None" = None) -> dict:
 
     from app.modules.tasks.models import SecureTaskToken  # noqa: PLC0415
 
-    # expires_at is TIMESTAMP WITHOUT TIME ZONE — compare with naive UTC
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     async with _get_db(db) as session:
         count_result = await session.execute(
             select(func.count())

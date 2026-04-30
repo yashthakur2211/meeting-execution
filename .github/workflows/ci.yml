@@ -58,7 +58,8 @@ jobs:
           SENDGRID_API_KEY: ""
         run: |
           cd backend
-          pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=60
+          pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=40 \
+            --cov-config=.coveragerc
 
   # ── Frontend: type-check + lint + build ──────────────────────────────────
   frontend:

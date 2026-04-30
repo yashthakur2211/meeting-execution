@@ -1,9 +1,9 @@
 """SpeakerMapping ORM model — links diarization labels to real people."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, text
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,7 +14,7 @@ class SpeakerMapping(Base):
     __tablename__ = "speaker_mapping"
 
     mapping_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     meeting_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -24,11 +24,11 @@ class SpeakerMapping(Base):
     )
     speaker_label: Mapped[str] = mapped_column(String(50), nullable=False)
     mapped_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    mapped_by: Mapped[str] = mapped_column(
-        String(50), nullable=False, server_default="manual"
-    )
+    mapped_by: Mapped[str] = mapped_column(String(50), nullable=False, default="manual")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
 
     __table_args__ = (
