@@ -118,10 +118,10 @@ celery_app.conf.update(
 celery_app.autodiscover_tasks(
     [
         "app.jobs.transcription_tasks",  # Phase 4
-        "app.jobs.extraction_tasks",     # Phase 5
-        "app.jobs.summary_tasks",        # Phase 5
-        "app.jobs.email_tasks",          # Phase 7
-        "app.jobs.scheduled_tasks",      # Phase 8
+        "app.jobs.extraction_tasks",  # Phase 5
+        "app.jobs.summary_tasks",  # Phase 5
+        "app.jobs.email_tasks",  # Phase 7
+        "app.jobs.scheduled_tasks",  # Phase 8
     ],
     force=True,
 )
