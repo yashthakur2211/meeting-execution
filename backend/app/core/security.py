@@ -22,6 +22,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 # ── Password helpers ───────────────────────────────────────────────────────────
 
+
 def hash_password(plain: str) -> str:
     """Return a bcrypt hash of *plain*."""
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
@@ -33,6 +34,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 # ── JWT helpers ────────────────────────────────────────────────────────────────
+
 
 def create_access_token(
     data: dict[str, Any],
@@ -86,12 +88,14 @@ def decode_token(token: str) -> dict[str, Any]:
 
 # ── Secure random token ────────────────────────────────────────────────────────
 
+
 def generate_secure_token() -> str:
     """Return a 32-byte URL-safe random token for use in secure email links."""
     return secrets.token_urlsafe(32)
 
 
 # ── FastAPI dependency ─────────────────────────────────────────────────────────
+
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
@@ -104,8 +108,9 @@ async def get_current_user(
         HTTPException 401: If the user no longer exists or is inactive.
     """
     # Avoid circular import — import inside function
-    from app.modules.auth.models import User  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
+
+    from app.modules.auth.models import User  # noqa: PLC0415
 
     if credentials is None:
         raise HTTPException(
@@ -124,12 +129,20 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user_id: str | None = payload.get("sub")
-    if user_id is None:
+    user_id_str: str | None = payload.get("sub")
+    if user_id_str is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token payload",
         )
+
+    try:
+        user_id = uuid.UUID(user_id_str)
+    except (ValueError, AttributeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+        ) from exc
 
     result = await db.execute(select(User).where(User.user_id == user_id))
     user: User | None = result.scalar_one_or_none()

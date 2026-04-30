@@ -105,8 +105,7 @@ def build_summary_user_prompt(
 
     if attendees:
         att_lines = "\n".join(
-            f"  - {a.get('name', 'Unknown')} <{a.get('email', '')}>"
-            for a in attendees
+            f"  - {a.get('name', 'Unknown')} <{a.get('email', '')}>" for a in attendees
         )
         parts.append(f"Attendees:\n{att_lines}\n")
 
@@ -117,7 +116,9 @@ def build_summary_user_prompt(
             f"(due: {t.get('due_date','TBD')}, status: {t.get('status','?')})"
             for i, t in enumerate(tasks[:20])  # cap at 20 to save tokens
         )
-        parts.append(f"Extracted tasks ({len(tasks)} total, showing up to 20):\n{task_lines}\n")
+        parts.append(
+            f"Extracted tasks ({len(tasks)} total, showing up to 20):\n{task_lines}\n"
+        )
 
     parts.append("Meeting transcript:\n")
     parts.append(transcript[:35_000])  # cap to ~9k tokens

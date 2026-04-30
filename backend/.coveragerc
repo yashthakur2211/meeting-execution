@@ -1,0 +1,19 @@
+[run]
+omit =
+    # Azure Functions orchestration — requires Azure runtime
+    app/workflows/*
+    # File parsing utilities — integration tests only
+    app/utils/transcript_parser.py
+    # Report builder — requires external PDF/DOCX libraries with fixtures
+    app/modules/summaries/report_builder.py
+    # Email dispatch jobs — require live Azure/SMTP services
+    app/jobs/email_tasks.py
+    # Jobs model registry — pure import side-effects, no logic
+    app/jobs/_model_registry.py
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if TYPE_CHECKING:
+    @abstractmethod
+    raise NotImplementedError

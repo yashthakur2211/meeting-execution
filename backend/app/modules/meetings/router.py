@@ -4,17 +4,21 @@ import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
-from app.config.constants import MAX_AUDIO_SIZE_BYTES, SUPPORTED_AUDIO_FORMATS, MAX_TRANSCRIPT_SIZE_BYTES, SUPPORTED_TRANSCRIPT_FORMATS
+from app.config.constants import (
+    MAX_AUDIO_SIZE_BYTES,
+    MAX_TRANSCRIPT_SIZE_BYTES,
+    SUPPORTED_AUDIO_FORMATS,
+    SUPPORTED_TRANSCRIPT_FORMATS,
+)
 from app.core.database import get_db
-from app.core.exceptions import ForbiddenError
 from app.integrations.storage.azure_blob import blob_storage
-from app.modules.attendance.schemas import AttendeeCreate, AttendanceListResponse
+from app.modules.attendance.schemas import AttendanceListResponse, AttendeeCreate
 from app.modules.attendance.service import (
     list_attendees,
     parse_csv_file,
@@ -69,8 +73,12 @@ async def upload_recording(
     meeting_id: uuid.UUID,
     current_user: CurrentUser,
     db: DbDep,
-    audio_file: UploadFile = File(..., description="Meeting recording (.mp3, .mp4, .m4a, .wav, .webm)"),
-    attendees_file: UploadFile | None = File(None, description="Optional attendees file (.csv, .xlsx, or .ics)"),
+    audio_file: UploadFile = File(
+        ..., description="Meeting recording (.mp3, .mp4, .m4a, .wav, .webm)"
+    ),
+    attendees_file: UploadFile | None = File(
+        None, description="Optional attendees file (.csv, .xlsx, or .ics)"
+    ),
 ) -> UploadResponse:
     """Upload a recording and optionally an attendees file.
 
@@ -137,12 +145,22 @@ async def upload_recording(
     await set_status(db, meeting, MeetingStatus.PROCESSING)
 
     # ── Enqueue AI pipeline (imported here to avoid circular import) ───────
-    from app.workflows.processing_pipeline import start_processing_pipeline  # noqa: PLC0415
+    from app.workflows.processing_pipeline import (  # noqa: PLC0415
+        start_processing_pipeline,
+    )
+
     try:
         await start_processing_pipeline(str(meeting_id))
     except Exception as _pipeline_exc:
-        import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
-        raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
+        import logging as _logging  # noqa: PLC0415
+
+        _logging.getLogger(__name__).error(
+            "pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Pipeline service unavailable. Check Azure Functions deployment.",
+        )
 
     return UploadResponse(
         meeting_id=meeting_id,
@@ -159,8 +177,12 @@ async def upload_transcript(
     meeting_id: uuid.UUID,
     current_user: CurrentUser,
     db: DbDep,
-    transcript_file: UploadFile = File(..., description="Transcript file (.txt, .vtt, .srt)"),
-    attendees_file: UploadFile | None = File(None, description="Optional attendees file (.csv, .xlsx, or .ics)"),
+    transcript_file: UploadFile = File(
+        ..., description="Transcript file (.txt, .vtt, .srt)"
+    ),
+    attendees_file: UploadFile | None = File(
+        None, description="Optional attendees file (.csv, .xlsx, or .ics)"
+    ),
 ) -> UploadResponse:
     """Upload a pre-made transcript file, skipping Azure Speech transcription.
 
@@ -204,6 +226,7 @@ async def upload_transcript(
 
     # ── Parse transcript file into segments ───────────────────────────────
     from app.utils.transcript_parser import parse_transcript_file  # noqa: PLC0415
+
     segments = parse_transcript_file(
         transcript_file.filename or f"transcript{suffix}", file_bytes
     )
@@ -215,6 +238,7 @@ async def upload_transcript(
 
     # ── Save segments to DB ────────────────────────────────────────────────
     from app.modules.transcripts.service import save_segments  # noqa: PLC0415
+
     await save_segments(db, meeting_id, segments)
 
     # ── Auto speaker mapping (name-based, for transcript uploads) ──────────
@@ -223,6 +247,7 @@ async def upload_transcript(
     # name match against the attendee list so the extraction step receives
     # emails instead of bare names.
     from sqlalchemy import select as _select  # noqa: PLC0415
+
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
 
@@ -231,9 +256,7 @@ async def upload_transcript(
     )
     all_attendees = attendee_rows.scalars().all()
     attendee_name_map: dict[str, str] = {
-        a.name.lower().strip(): a.email
-        for a in all_attendees
-        if a.name and a.email
+        a.name.lower().strip(): a.email for a in all_attendees if a.name and a.email
     }
 
     # Collect unique speaker labels from the parsed segments
@@ -250,17 +273,21 @@ async def upload_transcript(
         else:
             # 2. Partial match: label is a first name or prefix of an attendee name
             for att_name, att_email in attendee_name_map.items():
-                if att_name.startswith(label_lower) or label_lower.startswith(att_name.split()[0]):
+                if att_name.startswith(label_lower) or label_lower.startswith(
+                    att_name.split()[0]
+                ):
                     matched_email = att_email
                     break
 
         if matched_email:
-            db.add(SpeakerMapping(
-                meeting_id=meeting_id,
-                speaker_label=label,
-                mapped_email=matched_email,
-                mapped_by="auto",
-            ))
+            db.add(
+                SpeakerMapping(
+                    meeting_id=meeting_id,
+                    speaker_label=label,
+                    mapped_email=matched_email,
+                    mapped_by="auto",
+                )
+            )
             auto_mapped.add(label)
 
     await db.flush()
@@ -279,12 +306,24 @@ async def upload_transcript(
         await set_status(db, meeting, MeetingStatus.PROCESSING)
 
         # ── Enqueue extraction pipeline ────────────────────────────────────
-        from app.workflows.processing_pipeline import start_extraction_pipeline  # noqa: PLC0415
+        from app.workflows.processing_pipeline import (  # noqa: PLC0415
+            start_extraction_pipeline,
+        )
+
         try:
             await start_extraction_pipeline(str(meeting_id))
         except Exception as _pipeline_exc:
-            import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
-            raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
+            import logging as _logging  # noqa: PLC0415
+
+            _logging.getLogger(__name__).error(
+                "pipeline.trigger_failed meeting_id=%s error=%s",
+                meeting_id,
+                _pipeline_exc,
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="Pipeline service unavailable. Check Azure Functions deployment.",
+            )
 
     # Return a placeholder recording_id (no audio blob was uploaded)
     return UploadResponse(
@@ -313,7 +352,10 @@ async def cancel_processing(
     meeting = await get_meeting_or_404(db, meeting_id)
     await assert_owner(meeting, current_user.user_id)
 
-    if meeting.status not in (MeetingStatus.PENDING.value, MeetingStatus.PROCESSING.value):
+    if meeting.status not in (
+        MeetingStatus.PENDING.value,
+        MeetingStatus.PROCESSING.value,
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Cannot cancel a meeting in '{meeting.status}' status.",
@@ -321,6 +363,7 @@ async def cancel_processing(
 
     # ── Terminate the Durable Functions orchestration ─────────────────────────
     from app.workflows.processing_pipeline import terminate_pipeline  # noqa: PLC0415
+
     await terminate_pipeline(str(meeting_id))
 
     await set_status(db, meeting, MeetingStatus.CANCELLED)
@@ -341,6 +384,7 @@ async def get_summary(
     await assert_owner(meeting, current_user.user_id)
 
     from sqlalchemy import select  # noqa: PLC0415
+
     from app.modules.summaries.models import MeetingSummary  # noqa: PLC0415
 
     result = await db.execute(
@@ -374,18 +418,18 @@ async def get_summary_report(
 
     Returns: {"html": "<complete standalone HTML>"}
     """
-    from sqlalchemy import select  # noqa: PLC0415
     import json as _json  # noqa: PLC0415
 
-    from app.modules.tasks.models import Task  # noqa: PLC0415
-    from app.modules.attendance.models import Attendance  # noqa: PLC0415
-    from app.modules.transcripts.models import TranscriptSegment  # noqa: PLC0415
-    from app.integrations.azure_openai.client import azure_openai_client  # noqa: PLC0415
+    from sqlalchemy import select  # noqa: PLC0415
+
     from app.integrations.azure_openai.summary_prompts import (  # noqa: PLC0415
         SUMMARY_SYSTEM_PROMPT,
         build_summary_user_prompt,
     )
+    from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.summaries.report_builder import build_report_html  # noqa: PLC0415
+    from app.modules.tasks.models import Task  # noqa: PLC0415
+    from app.modules.transcripts.models import TranscriptSegment  # noqa: PLC0415
 
     meeting = await get_meeting_or_404(db, meeting_id)
     await assert_owner(meeting, current_user.user_id)
@@ -444,8 +488,10 @@ async def get_summary_report(
             meeting_status=meeting.status,
         )
         try:
-            from app.config.settings import settings as _settings  # noqa: PLC0415
             from openai import AsyncAzureOpenAI  # noqa: PLC0415
+
+            from app.config.settings import settings as _settings  # noqa: PLC0415
+
             _client = AsyncAzureOpenAI(
                 azure_endpoint=_settings.AZURE_OPENAI_ENDPOINT,
                 api_key=_settings.AZURE_OPENAI_KEY,
@@ -466,6 +512,7 @@ async def get_summary_report(
         except Exception as exc:
             # Fall back to minimal data if GPT call fails
             from app.core.logging import get_logger  # noqa: PLC0415
+
             log = get_logger(__name__)
             log.warning("summary_report.gpt_failed", error=str(exc))
             gpt_data = {
@@ -492,7 +539,11 @@ async def get_summary_report(
     meeting_dict = {
         "title": meeting.title,
         "status": meeting.status,
-        "created_at": meeting.created_at.isoformat() if hasattr(meeting, "created_at") and meeting.created_at else "",
+        "created_at": (
+            meeting.created_at.isoformat()
+            if hasattr(meeting, "created_at") and meeting.created_at
+            else ""
+        ),
     }
 
     html_content = build_report_html(
@@ -522,7 +573,9 @@ async def get_insights(
     await assert_owner(meeting, current_user.user_id)
 
     from sqlalchemy import select  # noqa: PLC0415
-    from app.modules.insights.models import MeetingDecision, MeetingFollowUp, MeetingRisk  # noqa: PLC0415
+
+    from app.modules.insights.models import MeetingDecision  # noqa: PLC0415
+    from app.modules.insights.models import MeetingFollowUp, MeetingRisk
 
     dec_result = await db.execute(
         select(MeetingDecision)
@@ -547,8 +600,7 @@ async def get_insights(
 
     return {
         "decisions": [
-            {"decision": d.decision, "context": d.context}
-            for d in decisions
+            {"decision": d.decision, "context": d.context} for d in decisions
         ],
         "follow_ups": [
             {
@@ -558,14 +610,13 @@ async def get_insights(
             }
             for f in follow_ups
         ],
-        "risks_or_gaps": [
-            {"issue": r.issue, "impact": r.impact}
-            for r in risks
-        ],
+        "risks_or_gaps": [{"issue": r.issue, "impact": r.impact} for r in risks],
     }
 
 
-@router.get("/stats", response_model=DashboardStatsResponse, status_code=status.HTTP_200_OK)
+@router.get(
+    "/stats", response_model=DashboardStatsResponse, status_code=status.HTTP_200_OK
+)
 async def get_stats(
     current_user: CurrentUser,
     db: DbDep,
@@ -592,7 +643,9 @@ async def list_my_meetings(
     )
 
 
-@router.get("/{meeting_id}", response_model=MeetingResponse, status_code=status.HTTP_200_OK)
+@router.get(
+    "/{meeting_id}", response_model=MeetingResponse, status_code=status.HTTP_200_OK
+)
 async def get_meeting(
     meeting_id: uuid.UUID,
     current_user: CurrentUser,
@@ -657,7 +710,9 @@ async def import_attendees(
     meeting_id: uuid.UUID,
     current_user: CurrentUser,
     db: DbDep,
-    file: UploadFile = File(..., description="CSV (.csv), Excel (.xlsx), or ICS (.ics) file"),
+    file: UploadFile = File(
+        ..., description="CSV (.csv), Excel (.xlsx), or ICS (.ics) file"
+    ),
 ) -> AttendanceListResponse:
     """Import attendees from a CSV, Excel, or ICS file.
 
@@ -735,7 +790,10 @@ async def dispatch_emails(
     meeting = await get_meeting_or_404(db, meeting_id)
     await assert_owner(meeting, current_user.user_id)
 
-    if meeting.status not in (MeetingStatus.NEEDS_REVIEW.value, MeetingStatus.ACTIVE.value):
+    if meeting.status not in (
+        MeetingStatus.NEEDS_REVIEW.value,
+        MeetingStatus.ACTIVE.value,
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
@@ -745,8 +803,12 @@ async def dispatch_emails(
         )
 
     import httpx as _httpx  # noqa: PLC0415
+
     from app.config.settings import settings as _s  # noqa: PLC0415
-    _headers = {"x-functions-key": _s.AZURE_FUNCTIONS_KEY} if _s.AZURE_FUNCTIONS_KEY else {}
+
+    _headers = (
+        {"x-functions-key": _s.AZURE_FUNCTIONS_KEY} if _s.AZURE_FUNCTIONS_KEY else {}
+    )
     async with _httpx.AsyncClient(timeout=15) as _client:
         _resp = await _client.post(
             f"{_s.AZURE_FUNCTIONS_BASE_URL}/api/dispatch/{meeting_id}",

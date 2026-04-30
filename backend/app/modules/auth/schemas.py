@@ -17,6 +17,7 @@ class RegisterRequest(BaseModel):
     @classmethod
     def password_strength(cls, v: str) -> str:
         import re  # noqa: PLC0415
+
         errors = []
         if len(v) < 8:
             errors.append("at least 8 characters")

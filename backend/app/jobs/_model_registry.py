@@ -8,13 +8,14 @@ Import this module at the top of every job file that touches Task or any model
 with cross-module FK relationships.  Import order follows FK dependencies.
 """
 
+from app.modules.attendance.models import Attendance
+
 # ruff: noqa: F401
 from app.modules.auth.models import User
-from app.modules.meetings.models import Meeting
-from app.modules.attendance.models import Attendance
-from app.modules.recordings.models import Recording
-from app.modules.transcripts.models import TranscriptSegment
-from app.modules.speakers.models import SpeakerMapping
-from app.modules.tasks.models import SecureTaskToken, Task, TaskUpdate
-from app.modules.summaries.models import MeetingSummary
 from app.modules.insights.models import MeetingDecision, MeetingFollowUp, MeetingRisk
+from app.modules.meetings.models import Meeting
+from app.modules.recordings.models import Recording
+from app.modules.speakers.models import SpeakerMapping
+from app.modules.summaries.models import MeetingSummary
+from app.modules.tasks.models import SecureTaskToken, Task, TaskUpdate
+from app.modules.transcripts.models import TranscriptSegment

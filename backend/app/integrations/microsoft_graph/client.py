@@ -24,7 +24,7 @@ SCOPES = [
     "openid",
     "email",
     "profile",
-    "offline_access",           # refresh_token
+    "offline_access",  # refresh_token
     "Calendars.Read",
     "OnlineMeetings.Read",
     "User.Read",
@@ -56,26 +56,32 @@ class MicrosoftGraphClient:
     async def exchange_code(self, code: str) -> dict[str, Any]:
         """Exchange the authorization code for access + refresh tokens."""
         async with httpx.AsyncClient(timeout=30.0) as http:
-            resp = await http.post(_TOKEN_URL, data={
-                "code": code,
-                "client_id": self.client_id,
-                "client_secret": self.client_secret,
-                "redirect_uri": self.redirect_uri,
-                "grant_type": "authorization_code",
-            })
+            resp = await http.post(
+                _TOKEN_URL,
+                data={
+                    "code": code,
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "redirect_uri": self.redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
         resp.raise_for_status()
         return resp.json()
 
     async def refresh_access_token(self, refresh_token: str) -> dict[str, Any]:
         """Use a refresh token to obtain a new access token."""
         async with httpx.AsyncClient(timeout=30.0) as http:
-            resp = await http.post(_TOKEN_URL, data={
-                "refresh_token": refresh_token,
-                "client_id": self.client_id,
-                "client_secret": self.client_secret,
-                "redirect_uri": self.redirect_uri,
-                "grant_type": "refresh_token",
-            })
+            resp = await http.post(
+                _TOKEN_URL,
+                data={
+                    "refresh_token": refresh_token,
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "redirect_uri": self.redirect_uri,
+                    "grant_type": "refresh_token",
+                },
+            )
         resp.raise_for_status()
         return resp.json()
 
@@ -124,7 +130,11 @@ class MicrosoftGraphClient:
 
         async with httpx.AsyncClient(timeout=30.0) as http:
             while url and len(all_items) < top:
-                resp = await http.get(url, headers=headers, params=params if url.endswith("/me/events") else {})
+                resp = await http.get(
+                    url,
+                    headers=headers,
+                    params=params if url.endswith("/me/events") else {},
+                )
                 resp.raise_for_status()
                 body = resp.json()
                 all_items.extend(body.get("value", []))
@@ -141,7 +151,6 @@ class MicrosoftGraphClient:
 
         Returns None if the meeting is not found or permissions are insufficient.
         """
-        encoded = urllib.parse.quote(join_url, safe="")
         async with httpx.AsyncClient(timeout=15.0) as http:
             resp = await http.get(
                 f"{_GRAPH_API}/me/onlineMeetings",

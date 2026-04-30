@@ -5,24 +5,23 @@ from __future__ import annotations
 import uuid
 from unittest.mock import patch
 
-import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import MeetingStatus
+from app.modules.auth.models import User
 from app.modules.meetings.models import Meeting
 from app.modules.speakers.models import SpeakerMapping
 from app.modules.speakers.service import (
-    get_all_mappings,
-    get_existing_mappings,
     get_all_speaker_labels,
+    get_existing_mappings,
     get_unmapped_speakers,
     submit_mappings,
 )
 from app.modules.transcripts.models import TranscriptSegment
 
-
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
 
 @pytest_asyncio.fixture
 async def meeting(db_session: AsyncSession) -> Meeting:
@@ -37,7 +36,9 @@ async def meeting(db_session: AsyncSession) -> Meeting:
 
 
 @pytest_asyncio.fixture
-async def segments(db_session: AsyncSession, meeting: Meeting) -> list[TranscriptSegment]:
+async def segments(
+    db_session: AsyncSession, meeting: Meeting
+) -> list[TranscriptSegment]:
     """Insert 3 speaker labels with 3 segments each."""
     segs = []
     for label in ["Speaker_1", "Speaker_2", "Speaker_3"]:
@@ -57,6 +58,7 @@ async def segments(db_session: AsyncSession, meeting: Meeting) -> list[Transcrip
 
 
 # ── get_all_speaker_labels ─────────────────────────────────────────────────────
+
 
 class TestGetAllSpeakerLabels:
     async def test_returns_distinct_labels(
@@ -78,6 +80,7 @@ class TestGetAllSpeakerLabels:
 
 
 # ── get_unmapped_speakers ──────────────────────────────────────────────────────
+
 
 class TestGetUnmappedSpeakers:
     async def test_all_unmapped_initially(
@@ -118,6 +121,7 @@ class TestGetUnmappedSpeakers:
 
 
 # ── submit_mappings ────────────────────────────────────────────────────────────
+
 
 class TestSubmitMappings:
     async def test_partial_mapping_no_re_extract(
@@ -193,15 +197,17 @@ class TestSubmitMappings:
 
 # ── API endpoints ──────────────────────────────────────────────────────────────
 
+
 class TestSpeakersApi:
     @pytest_asyncio.fixture
     async def meeting_with_segments(
-        self, db_session: AsyncSession
+        self, db_session: AsyncSession, organizer_user: User
     ) -> Meeting:
         m = Meeting(
             meeting_id=uuid.uuid4(),
             title="API Speaker Test",
             status=MeetingStatus.NEEDS_SPEAKER_MAPPING.value,
+            organizer_id=organizer_user.user_id,
         )
         db_session.add(m)
         for label in ["Speaker_1", "Speaker_2"]:

@@ -3,28 +3,30 @@
 No DB, no network — pure logic tests.
 """
 
-import pytest
-
 from app.integrations.azure_openai.prompts import (
     _MAX_TRANSCRIPT_CHARS,
-    _SIMILARITY_THRESHOLD,
     build_user_prompt,
     deduplicate_decisions,
     deduplicate_tasks,
     split_transcript_into_chunks,
 )
 
-
 # ── Fixtures ───────────────────────────────────────────────────────────────────
 
-SHORT_TRANSCRIPT = "Alice: Let's discuss the roadmap.\nBob: Agreed, I'll start the draft."
+SHORT_TRANSCRIPT = (
+    "Alice: Let's discuss the roadmap.\nBob: Agreed, I'll start the draft."
+)
 
 LONG_TRANSCRIPT = "\n".join(
-    [f"Speaker_{i % 3}: This is sentence number {i} about something important." for i in range(800)]
+    [
+        f"Speaker_{i % 3}: This is sentence number {i} about something important."
+        for i in range(800)
+    ]
 )
 
 
 # ── split_transcript_into_chunks ───────────────────────────────────────────────
+
 
 class TestSplitTranscriptIntoChunks:
     def test_short_transcript_returns_single_chunk(self):
@@ -74,6 +76,7 @@ class TestSplitTranscriptIntoChunks:
 
 
 # ── deduplicate_tasks ──────────────────────────────────────────────────────────
+
 
 class TestDeduplicateTasks:
     def _task(self, description: str, confidence: float = 0.8) -> dict:
@@ -136,6 +139,7 @@ class TestDeduplicateTasks:
 
 # ── deduplicate_decisions ──────────────────────────────────────────────────────
 
+
 class TestDeduplicateDecisions:
     def test_merges_identical_decisions(self):
         lists = [
@@ -168,6 +172,7 @@ class TestDeduplicateDecisions:
 
 
 # ── build_user_prompt ──────────────────────────────────────────────────────────
+
 
 class TestBuildUserPrompt:
     def test_includes_transcript(self):

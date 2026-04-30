@@ -19,6 +19,7 @@ class TranscriptSegmentResponse(BaseModel):
 
 class TranscriptListResponse(BaseModel):
     """Paginated list of transcript segments."""
+
     items: list[TranscriptSegmentResponse]
     total: int
     page: int
@@ -27,6 +28,7 @@ class TranscriptListResponse(BaseModel):
 
 class FormattedTranscriptResponse(BaseModel):
     """Full transcript as a single formatted string for display or LLM consumption."""
+
     meeting_id: uuid.UUID
     formatted_text: str
     total_segments: int

@@ -9,7 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser, OrganizerUser
 from app.modules.auth.schemas import UserResponse
-from app.modules.users.schemas import UpdateProfileRequest, UpdateRoleRequest, UserPublicResponse
+from app.modules.users.schemas import (
+    UpdateProfileRequest,
+    UpdateRoleRequest,
+    UserPublicResponse,
+)
 from app.modules.users.service import (
     deactivate_user,
     get_user_or_404,
@@ -39,14 +43,20 @@ async def update_my_profile(
     return UserResponse.model_validate(updated)
 
 
-@router.get("/{user_id}", response_model=UserPublicResponse, status_code=status.HTTP_200_OK)
-async def get_user(user_id: uuid.UUID, _current_user: CurrentUser, db: DbDep) -> UserPublicResponse:
+@router.get(
+    "/{user_id}", response_model=UserPublicResponse, status_code=status.HTTP_200_OK
+)
+async def get_user(
+    user_id: uuid.UUID, _current_user: CurrentUser, db: DbDep
+) -> UserPublicResponse:
     """Return public profile of any user (requires auth)."""
     user = await get_user_or_404(db, user_id)
     return UserPublicResponse.model_validate(user)
 
 
-@router.patch("/{user_id}/role", response_model=UserResponse, status_code=status.HTTP_200_OK)
+@router.patch(
+    "/{user_id}/role", response_model=UserResponse, status_code=status.HTTP_200_OK
+)
 async def change_user_role(
     user_id: uuid.UUID,
     payload: UpdateRoleRequest,
@@ -56,6 +66,7 @@ async def change_user_role(
     """Change another user's role. Requires ORGANIZER role."""
     if user_id == _organizer.user_id:
         from app.core.exceptions import ForbiddenError  # noqa: PLC0415
+
         raise ForbiddenError("You cannot change your own role.")
     target = await get_user_or_404(db, user_id)
     updated = await update_role(db, target, payload)

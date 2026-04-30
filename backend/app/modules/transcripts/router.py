@@ -47,6 +47,7 @@ async def list_transcript_segments(
 
     # Load speaker mappings to resolve labels → emails in the response
     from sqlalchemy import select  # noqa: PLC0415
+
     from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
 
     mapping_rows = await db.execute(
@@ -95,6 +96,7 @@ async def get_full_transcript(
 
     # Load speaker mapping if available
     from sqlalchemy import select  # noqa: PLC0415
+
     from app.modules.speakers.models import SpeakerMapping  # noqa: PLC0415
 
     mapping_rows = await db.execute(

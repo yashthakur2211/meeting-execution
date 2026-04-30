@@ -74,7 +74,10 @@ class EmailClient:
         """Return list of (name, async_send_fn) in priority order."""
         chain = []
 
-        if settings.AZURE_COMMUNICATION_CONNECTION_STRING and settings.AZURE_COMMUNICATION_SENDER:
+        if (
+            settings.AZURE_COMMUNICATION_CONNECTION_STRING
+            and settings.AZURE_COMMUNICATION_SENDER
+        ):
             chain.append(("azure_communication", self._send_acs))
 
         if settings.SENDGRID_API_KEY:
@@ -91,7 +94,9 @@ class EmailClient:
     # ── Azure Communication Services ───────────────────────────────────────────
 
     async def _send_acs(self, message: EmailMessage) -> None:
-        from azure.communication.email import EmailClient as ACSEmailClient  # type: ignore[import]
+        from azure.communication.email import (
+            EmailClient as ACSEmailClient,  # type: ignore[import]
+        )
 
         def _send_sync() -> None:
             client = ACSEmailClient.from_connection_string(
@@ -107,7 +112,9 @@ class EmailClient:
                     "html": message.html,
                     **({"plainText": message.text} if message.text else {}),
                 },
-                "replyTo": [{"address": message.from_email, "displayName": message.from_name}],
+                "replyTo": [
+                    {"address": message.from_email, "displayName": message.from_name}
+                ],
             }
             if message.attachments:
                 email_message["attachments"] = [
@@ -129,7 +136,8 @@ class EmailClient:
 
     async def _send_sendgrid(self, message: EmailMessage) -> None:
         import sendgrid  # type: ignore[import]
-        from sendgrid.helpers.mail import Content, Email, Mail, To  # type: ignore[import]
+        from sendgrid.helpers.mail import Content  # type: ignore[import]
+        from sendgrid.helpers.mail import Email, Mail, To
 
         sg = sendgrid.SendGridAPIClient(api_key=settings.SENDGRID_API_KEY)
         mail = Mail(
@@ -142,7 +150,14 @@ class EmailClient:
             mail.add_content(Content("text/plain", message.text))
 
         if message.attachments:
-            from sendgrid.helpers.mail import Attachment, FileContent, FileName, FileType, Disposition  # type: ignore[import]
+            from sendgrid.helpers.mail import (  # type: ignore[import]
+                Attachment,
+                Disposition,
+                FileContent,
+                FileName,
+                FileType,
+            )
+
             for a in message.attachments:
                 att = Attachment(
                     FileContent(base64.b64encode(a["content"]).decode()),
@@ -176,7 +191,10 @@ class EmailClient:
         }
         if message.attachments:
             payload["attachments"] = [
-                {"filename": a["filename"], "content": base64.b64encode(a["content"]).decode()}
+                {
+                    "filename": a["filename"],
+                    "content": base64.b64encode(a["content"]).decode(),
+                }
                 for a in message.attachments
             ]
         await asyncio.get_running_loop().run_in_executor(
@@ -200,11 +218,14 @@ class EmailClient:
             alt.attach(MIMEText(message.html, "html"))
             mime.attach(alt)
             from email import encoders  # noqa: PLC0415
+
             for a in message.attachments:
                 part = MIMEBase(*a["content_type"].split("/", 1))
                 part.set_payload(a["content"])
                 encoders.encode_base64(part)
-                part.add_header("Content-Disposition", f'attachment; filename="{a["filename"]}"')
+                part.add_header(
+                    "Content-Disposition", f'attachment; filename="{a["filename"]}"'
+                )
                 mime.attach(part)
         else:
             mime = MIMEMultipart("alternative")

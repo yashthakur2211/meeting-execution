@@ -45,11 +45,11 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     # Reliability
-    task_acks_late=True,            # ack only after task succeeds (prevents data loss on crash)
+    task_acks_late=True,  # ack only after task succeeds (prevents data loss on crash)
     task_reject_on_worker_lost=True,
-    worker_prefetch_multiplier=1,   # one task at a time per worker slot (fair dispatch)
+    worker_prefetch_multiplier=1,  # one task at a time per worker slot (fair dispatch)
     # Results
-    result_expires=86_400,          # keep results for 24 h
+    result_expires=86_400,  # keep results for 24 h
     # SSL (Azure Cache for Redis — only populated when using rediss://)
     broker_use_ssl=_redis_ssl_opts or None,
     redis_backend_use_ssl=_redis_ssl_opts or None,
@@ -123,12 +123,12 @@ celery_app.conf.update(
 # Register task modules so Celery discovers @celery_app.task decorators.
 celery_app.autodiscover_tasks(
     [
-        "app.jobs.transcription_tasks",   # Phase 4
-        "app.jobs.extraction_tasks",      # Phase 5
-        "app.jobs.summary_tasks",         # Phase 5
-        "app.jobs.email_tasks",           # Phase 7
-        "app.jobs.scheduled_tasks",       # Phase 8
-        "app.jobs.calendar_sync_tasks",   # Calendar integration
+        "app.jobs.transcription_tasks",  # Phase 4
+        "app.jobs.extraction_tasks",  # Phase 5
+        "app.jobs.summary_tasks",  # Phase 5
+        "app.jobs.email_tasks",  # Phase 7
+        "app.jobs.scheduled_tasks",  # Phase 8
+        "app.jobs.calendar_sync_tasks",  # Calendar integration
     ],
     force=True,
 )

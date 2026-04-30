@@ -81,6 +81,7 @@ def get_logger(name: str) -> structlog.stdlib.BoundLogger:
 
 # ── Request ID middleware ──────────────────────────────────────────────────────
 
+
 class RequestIDMiddleware(BaseHTTPMiddleware):
     """Attach a unique ``X-Request-ID`` header to every request/response and
     bind it to structlog's context-vars so all log lines within that request
