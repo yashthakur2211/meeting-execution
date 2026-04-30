@@ -3,11 +3,9 @@
 No DB, no network — pure logic tests.
 """
 
-import pytest
 
 from app.integrations.azure_openai.prompts import (
     _MAX_TRANSCRIPT_CHARS,
-    _SIMILARITY_THRESHOLD,
     build_user_prompt,
     deduplicate_decisions,
     deduplicate_tasks,

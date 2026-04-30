@@ -3,7 +3,7 @@
 import uuid
 
 from icalendar import Calendar
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import AttendanceSource

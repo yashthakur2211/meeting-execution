@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -139,7 +138,7 @@ async def organizer_headers(client: AsyncClient, db_session: AsyncSession) -> di
     assert resp.status_code == 201
     data = resp.json()
     # Elevate role directly in DB
-    from sqlalchemy import select, update  # noqa: PLC0415
+    from sqlalchemy import update  # noqa: PLC0415
     await db_session.execute(
         update(User).where(User.email == "org@example.com").values(role="organizer")
     )

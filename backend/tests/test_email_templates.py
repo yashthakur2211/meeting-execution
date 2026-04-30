@@ -3,7 +3,6 @@
 No DB, no network — pure rendering tests.
 """
 
-import pytest
 
 from app.integrations.email.templates import render_task_assignment, render_task_reminder
 

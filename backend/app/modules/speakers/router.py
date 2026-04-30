@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.speakers import service

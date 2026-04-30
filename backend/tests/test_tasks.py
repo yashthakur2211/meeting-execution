@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
@@ -14,15 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import MeetingStatus, TaskStatus
 from app.integrations.azure_openai.schemas import ExtractedTask, ExtractionResult
 from app.modules.meetings.models import Meeting
-from app.modules.tasks.models import SecureTaskToken, Task
+from app.modules.tasks.models import Task
 from app.modules.tasks.service import (
     approve_all_tasks,
     approve_task,
     apply_token_status_update,
     create_tasks_from_extraction,
     generate_task_token,
-    get_task,
-    get_tasks_for_meeting,
     validate_token,
 )
 

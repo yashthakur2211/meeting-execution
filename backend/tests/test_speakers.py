@@ -5,7 +5,6 @@ from __future__ import annotations
 import uuid
 from unittest.mock import patch
 
-import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +12,6 @@ from app.common.enums import MeetingStatus
 from app.modules.meetings.models import Meeting
 from app.modules.speakers.models import SpeakerMapping
 from app.modules.speakers.service import (
-    get_all_mappings,
     get_existing_mappings,
     get_all_speaker_labels,
     get_unmapped_speakers,

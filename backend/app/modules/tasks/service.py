@@ -14,7 +14,7 @@ from app.config.settings import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.core.security import generate_secure_token
-from app.integrations.azure_openai.schemas import ExtractionResult, ExtractedFollowUp, ExtractedTask
+from app.integrations.azure_openai.schemas import ExtractionResult, ExtractedTask
 from app.modules.tasks.models import SecureTaskToken, Task, TaskUpdate
 
 log = get_logger(__name__)

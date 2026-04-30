@@ -129,7 +129,6 @@ async def _do_auto_complete(db: "AsyncSession | None" = None) -> dict:
     from sqlalchemy import func, select  # noqa: PLC0415
 
     from app.common.enums import MeetingStatus, TaskStatus  # noqa: PLC0415
-    from app.modules.auth.models import User  # noqa: PLC0415 — registers users table before Task FK resolves
     from app.modules.meetings.models import Meeting  # noqa: PLC0415
     from app.modules.tasks.models import Task  # noqa: PLC0415
 

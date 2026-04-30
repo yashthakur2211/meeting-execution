@@ -9,7 +9,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.meetings.service import assert_owner, get_meeting_or_404
 from app.modules.tasks import service
