@@ -130,8 +130,7 @@ export function LandingPage() {
     return () => window.removeEventListener('scroll', handler)
   }, [])
 
-  const toPrimary   = () => navigate(isAuthenticated ? '/dashboard' : '/register')
-  const toSecondary = () => navigate(isAuthenticated ? '/dashboard' : '/login')
+  const toPrimary = () => navigate(isAuthenticated ? '/dashboard' : '/register')
 
   return (
     <div className="min-h-screen bg-app-bg text-slate-900 overflow-x-hidden">
