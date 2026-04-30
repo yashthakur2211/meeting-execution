@@ -50,7 +50,7 @@ jobs:
         env:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           REDIS_URL: redis://localhost:6379/0
-          SECRET_KEY: ci-test-secret
+          SECRET_KEY: ci-test-secret-key-for-testing-only-not-real
           AZURE_SPEECH_KEY: ""
           AZURE_OPENAI_ENDPOINT: ""
           AZURE_OPENAI_KEY: ""
