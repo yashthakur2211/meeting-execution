@@ -218,15 +218,6 @@ async def check_file_size(db: AsyncSession, user_id: uuid.UUID, file_size_mb: fl
 
 # ── Usage mutations ───────────────────────────────────────────────────────────
 
-async def get_task_slots_remaining(db: AsyncSession, user_id: uuid.UUID) -> int:
-    """Return the number of additional tasks the user can create this period (-1 = unlimited)."""
-    sub, plan = await get_active_subscription(db, user_id)
-    if _unlimited(plan.max_tasks_per_meeting):
-        return -1
-    usage = await get_or_create_usage(db, user_id, sub.id)
-    return max(0, plan.max_tasks_per_meeting - usage.tasks_created)
-
-
 async def increment_audio_minutes(db: AsyncSession, user_id: uuid.UUID, file_size_bytes: int) -> None:
     """Increment audio_minutes_used by an estimate of 1 MB ≈ 1 minute."""
     minutes = max(1, ceil(file_size_bytes / 1_000_000))

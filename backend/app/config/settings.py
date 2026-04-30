@@ -28,24 +28,20 @@ class Settings(BaseSettings):
     @classmethod
     def secret_key_must_be_strong(cls, v: str) -> str:
         if len(v) < 32:
-            raise ValueError(
-                'SECRET_KEY must be at least 32 characters. Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
-            )
+            raise ValueError("SECRET_KEY must be at least 32 characters. Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\"")
         return v
 
     # ── Database ───────────────────────────────────────────────────────────
     # Option A — single URL (simple passwords only, no special chars like @)
-    DATABASE_URL: str = (
-        "postgresql+asyncpg://postgres:postgres@localhost:5432/meeting_platform"
-    )
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/meeting_platform"
 
     # Option B — individual components (recommended for Azure / passwords with
     # special characters such as @, #, etc. — no URL encoding required)
-    DB_HOST: str = ""
-    DB_PORT: int = 5432
-    DB_USER: str = ""
+    DB_HOST:     str = ""
+    DB_PORT:     int = 5432
+    DB_USER:     str = ""
     DB_PASSWORD: str = ""
-    DB_NAME: str = "meeting_platform"
+    DB_NAME:     str = "meeting_platform"
 
     @property
     def safe_database_url(self):
@@ -58,7 +54,6 @@ class Settings(BaseSettings):
         """
         if self.DB_HOST:
             from sqlalchemy.engine import URL
-
             return URL.create(
                 drivername="postgresql+asyncpg",
                 username=self.DB_USER,
@@ -113,6 +108,20 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_TLS: bool = False
+
+    # ── Calendar OAuth — Google ────────────────────────────────────────────
+    # Obtain from https://console.cloud.google.com → APIs & Services → Credentials
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
+    # ── Calendar OAuth — Microsoft ─────────────────────────────────────────
+    # Obtain from https://portal.azure.com → App registrations
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+
+    # ── Backend public URL (used to build OAuth redirect_uri) ─────────────
+    # In production set this to e.g. https://api.yourdomain.com
+    BACKEND_URL: str = "http://localhost:8000"
 
     # ── Computed properties ────────────────────────────────────────────────
     @property

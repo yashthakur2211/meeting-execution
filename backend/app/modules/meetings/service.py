@@ -56,72 +56,49 @@ async def set_status(
 
 async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
     from datetime import datetime, timedelta, timezone  # noqa: PLC0415
-
     from sqlalchemy import and_, case  # noqa: PLC0415
-
     from app.modules.tasks.models import Task  # noqa: PLC0415
 
     DONE = ("done", "done_pending_review")
 
     # ── Task aggregates ────────────────────────────────────────────
-    task_row = (
-        await db.execute(
-            select(
-                func.count(Task.task_id).label("total"),
-                func.count(case((Task.status.in_(DONE), 1), else_=None)).label(
-                    "completed"
-                ),
-                func.count(case((Task.task_type == "follow_up", 1), else_=None)).label(
-                    "followups"
-                ),
-                func.count(
-                    case(
-                        (and_(Task.task_type == "follow_up", Task.status.in_(DONE)), 1),
-                        else_=None,
-                    )
-                ).label("followups_done"),
-                func.count(
-                    case(
-                        (and_(Task.is_overdue.is_(True), Task.status.not_in(DONE)), 1),
-                        else_=None,
-                    )
-                ).label("overdue"),
-                func.count(case((Task.status == "blocked", 1), else_=None)).label(
-                    "blocked"
-                ),
-            )
-            .select_from(Task)
-            .join(Meeting, Task.meeting_id == Meeting.meeting_id)
-            .where(Meeting.organizer_id == user_id, Task.status != "pending_approval")
+    task_row = (await db.execute(
+        select(
+            func.count(Task.task_id).label("total"),
+            func.count(case((Task.status.in_(DONE), 1), else_=None)).label("completed"),
+            func.count(case((Task.task_type == "follow_up", 1), else_=None)).label("followups"),
+            func.count(case(
+                (and_(Task.task_type == "follow_up", Task.status.in_(DONE)), 1), else_=None
+            )).label("followups_done"),
+            func.count(case(
+                (and_(Task.is_overdue.is_(True), Task.status.not_in(DONE)), 1), else_=None
+            )).label("overdue"),
+            func.count(case((Task.status == "blocked", 1), else_=None)).label("blocked"),
         )
-    ).one()
+        .select_from(Task)
+        .join(Meeting, Task.meeting_id == Meeting.meeting_id)
+        .where(Meeting.organizer_id == user_id, Task.status != "pending_approval")
+    )).one()
 
     # ── Per-meeting rows (ratios + recent meeting data) ────────────
-    per_mtg = (
-        await db.execute(
-            select(
-                Meeting.meeting_id,
-                Meeting.title,
-                Meeting.status,
-                Meeting.created_at,
-                func.count(Task.task_id).label("total"),
-                func.count(case((Task.status.in_(DONE), 1), else_=None)).label("done"),
-            )
-            .select_from(Meeting)
-            .outerjoin(
-                Task,
-                and_(
-                    Task.meeting_id == Meeting.meeting_id,
-                    Task.status != "pending_approval",
-                ),
-            )
-            .where(Meeting.organizer_id == user_id)
-            .group_by(
-                Meeting.meeting_id, Meeting.title, Meeting.status, Meeting.created_at
-            )
-            .order_by(Meeting.created_at.desc())
+    per_mtg = (await db.execute(
+        select(
+            Meeting.meeting_id,
+            Meeting.title,
+            Meeting.status,
+            Meeting.created_at,
+            func.count(Task.task_id).label("total"),
+            func.count(case((Task.status.in_(DONE), 1), else_=None)).label("done"),
         )
-    ).all()
+        .select_from(Meeting)
+        .outerjoin(
+            Task,
+            and_(Task.meeting_id == Meeting.meeting_id, Task.status != "pending_approval"),
+        )
+        .where(Meeting.organizer_id == user_id)
+        .group_by(Meeting.meeting_id, Meeting.title, Meeting.status, Meeting.created_at)
+        .order_by(Meeting.created_at.desc())
+    )).all()
 
     ratios = [r.done / r.total for r in per_mtg if r.total > 0]
     avg = round(sum(ratios) / len(ratios) * 100, 1) if ratios else 0.0
@@ -144,19 +121,17 @@ async def get_dashboard_stats(db: AsyncSession, user_id: uuid.UUID) -> dict:
         hour=0, minute=0, second=0, microsecond=0
     )
     _day = func.date_trunc(literal_column("'day'"), Meeting.created_at)
-    weekly_rows = (
-        await db.execute(
-            select(
-                _day.label("day"),
-                func.count(Meeting.meeting_id).label("cnt"),
-            )
-            .where(
-                Meeting.organizer_id == user_id,
-                Meeting.created_at >= week_start,
-            )
-            .group_by(_day)
+    weekly_rows = (await db.execute(
+        select(
+            _day.label("day"),
+            func.count(Meeting.meeting_id).label("cnt"),
         )
-    ).all()
+        .where(
+            Meeting.organizer_id == user_id,
+            Meeting.created_at >= week_start,
+        )
+        .group_by(_day)
+    )).all()
 
     day_counts: dict[int, int] = {}
     for row in weekly_rows:
@@ -188,9 +163,7 @@ async def list_meetings(
 ) -> tuple[list[Meeting], int]:
     """Return paginated meetings for *organizer_id* and the total count."""
     base_query = select(Meeting).where(Meeting.organizer_id == organizer_id)
-    total_result = await db.execute(
-        select(func.count()).select_from(base_query.subquery())
-    )
+    total_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
     total: int = total_result.scalar_one()
 
     rows = await db.execute(

@@ -39,7 +39,7 @@ class MeetingStatusResponse(BaseModel):
 
     meeting_id: uuid.UUID
     status: MeetingStatus
-    progress_percentage: int  # 0-100, derived from status
+    progress_percentage: int   # 0-100, derived from status
 
 
 class MeetingListResponse(BaseModel):

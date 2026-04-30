@@ -8,9 +8,8 @@ asyncpg==0.30.0
 alembic==1.14.0
 
 # Config & validation
-pydantic[email]==2.10.3
+pydantic==2.10.3
 pydantic-settings==2.6.1
-email-validator==2.2.0
 
 # Auth
 PyJWT==2.10.1
@@ -19,12 +18,9 @@ bcrypt==4.2.1
 # Rate limiting
 slowapi==0.1.9
 
-# Azure Functions
+# Azure Durable Functions (replaces Celery + Redis)
 # azure-durable-functions is bundled in the runtime via host.json extensionBundle
 azure-functions==1.21.3
-
-# Redis (token blocklist)
-redis==5.2.1
 
 # Azure integrations
 azure-cognitiveservices-speech==1.41.1
@@ -46,6 +42,9 @@ pypdf==5.1.0
 
 # Excel / spreadsheet parsing (attendee import)
 openpyxl==3.1.5
+
+# Token encryption (OAuth tokens at rest)
+cryptography==42.0.8
 
 # Logging
 structlog==24.4.0
