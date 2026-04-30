@@ -141,7 +141,6 @@ class MicrosoftGraphClient:
 
         Returns None if the meeting is not found or permissions are insufficient.
         """
-        encoded = urllib.parse.quote(join_url, safe="")
         async with httpx.AsyncClient(timeout=15.0) as http:
             resp = await http.get(
                 f"{_GRAPH_API}/me/onlineMeetings",

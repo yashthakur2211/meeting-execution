@@ -47,7 +47,6 @@ async def _do_dispatch(meeting_id: str, options: dict | None = None) -> dict:
     from app.core.database import AsyncSessionLocal  # noqa: PLC0415
     from app.integrations.email.client import EmailMessage, email_client  # noqa: PLC0415
     from app.integrations.email.templates import (  # noqa: PLC0415
-        render_meeting_report,
         render_meeting_summary,
         render_task_assignment,
     )
@@ -609,7 +608,7 @@ async def _do_send_followup_reminders() -> dict:
 
 async def _do_send_followup_halftime_reminders() -> dict:
     """Send halftime reminder for follow-up tasks where half the deadline has elapsed."""
-    from datetime import date, datetime, timezone  # noqa: PLC0415
+    from datetime import datetime, timezone  # noqa: PLC0415
 
     from sqlalchemy import select  # noqa: PLC0415
 
@@ -623,7 +622,6 @@ async def _do_send_followup_halftime_reminders() -> dict:
     from app.modules.tasks.service import generate_task_token  # noqa: PLC0415
 
     now = datetime.now(timezone.utc)
-    today = date.today()
     sent_count = 0
 
     async with AsyncSessionLocal() as db:

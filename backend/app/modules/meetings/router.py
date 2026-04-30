@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import MeetingStatus
 from app.config.constants import MAX_AUDIO_SIZE_BYTES, SUPPORTED_AUDIO_FORMATS, MAX_TRANSCRIPT_SIZE_BYTES, SUPPORTED_TRANSCRIPT_FORMATS
 from app.core.database import get_db
-from app.core.exceptions import ForbiddenError
 from app.integrations.storage.azure_blob import blob_storage
 from app.modules.attendance.schemas import AttendeeCreate, AttendanceListResponse
 from app.modules.attendance.service import (
@@ -141,7 +140,8 @@ async def upload_recording(
     try:
         await start_processing_pipeline(str(meeting_id))
     except Exception as _pipeline_exc:
-        import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
+        import logging as _logging  # noqa: PLC0415
+        _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
         raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
 
     return UploadResponse(
@@ -283,7 +283,8 @@ async def upload_transcript(
         try:
             await start_extraction_pipeline(str(meeting_id))
         except Exception as _pipeline_exc:
-            import logging as _logging; _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
+            import logging as _logging  # noqa: PLC0415
+            _logging.getLogger(__name__).error("pipeline.trigger_failed meeting_id=%s error=%s", meeting_id, _pipeline_exc)
             raise HTTPException(status_code=503, detail="Pipeline service unavailable. Check Azure Functions deployment.")
 
     # Return a placeholder recording_id (no audio blob was uploaded)
@@ -380,7 +381,6 @@ async def get_summary_report(
     from app.modules.tasks.models import Task  # noqa: PLC0415
     from app.modules.attendance.models import Attendance  # noqa: PLC0415
     from app.modules.transcripts.models import TranscriptSegment  # noqa: PLC0415
-    from app.integrations.azure_openai.client import azure_openai_client  # noqa: PLC0415
     from app.integrations.azure_openai.summary_prompts import (  # noqa: PLC0415
         SUMMARY_SYSTEM_PROMPT,
         build_summary_user_prompt,

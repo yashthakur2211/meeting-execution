@@ -143,7 +143,7 @@ def parse_txt(content: str) -> list[DiarizedSegment]:
     Synthetic timestamps are assigned (5 s per segment, 0-based).
     """
     raw_lines = content.splitlines()
-    non_empty = [l.strip() for l in raw_lines if l.strip()]
+    non_empty = [ln.strip() for ln in raw_lines if ln.strip()]
 
     if not non_empty:
         return []
@@ -301,11 +301,11 @@ def _parse_blocks(lines: list[str]) -> list[DiarizedSegment]:
             speaker = detected
             # Remaining lines after the speaker line — skip pure-timestamp lines
             rest = block[1:]
-            text_lines = [l for l in rest if not _TS_ONLY.match(l)]
+            text_lines = [ln for ln in rest if not _TS_ONLY.match(ln)]
         else:
             # First line is not a speaker — could be a continuation paragraph
             # or an unlabeled segment.  Keep last speaker.
-            text_lines = [l for l in block if not _TS_ONLY.match(l)]
+            text_lines = [ln for ln in block if not _TS_ONLY.match(ln)]
 
         # Resolve speaker
         if speaker:
@@ -503,7 +503,6 @@ def parse_docx(content_bytes: bytes) -> list[DiarizedSegment]:
                     lines.append(': '.join(cells) if len(cells) >= 2 else cells[0])
 
     for block in doc.element.body:
-        from docx.oxml.ns import qn  # noqa: PLC0415
         tag = block.tag.split('}')[-1] if '}' in block.tag else block.tag
         if tag == 'p':
             _collect(Paragraph(block, doc))
