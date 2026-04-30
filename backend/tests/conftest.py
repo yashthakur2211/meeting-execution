@@ -1,6 +1,5 @@
 """Shared pytest fixtures for the entire test suite."""
 
-import asyncio
 from collections.abc import AsyncGenerator
 
 import pytest
@@ -33,14 +32,6 @@ TestSessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
-
-
-# ── Event loop (module-scoped so fixtures can share it) ───────────────────────
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 # ── Database setup / teardown ─────────────────────────────────────────────────
