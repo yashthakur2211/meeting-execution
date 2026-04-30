@@ -10,6 +10,7 @@ alembic==1.14.0
 # Config & validation
 pydantic[email]==2.10.3
 pydantic-settings==2.6.1
+email-validator==2.2.0
 
 # Auth
 PyJWT==2.10.1
