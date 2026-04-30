@@ -15,11 +15,6 @@ from app.modules.attendance.models import Attendance  # noqa: F401
 
 # ── Model imports ensure SQLite test DB creates all tables ────────────────────
 from app.modules.auth.models import User  # noqa: F401
-from app.modules.calendar.models import (  # noqa: F401
-    CalendarEvent,
-    CalendarParticipant,
-    ConnectedAccount,
-)
 from app.modules.insights.models import (  # noqa: F401
     MeetingDecision,
     MeetingFollowUp,
