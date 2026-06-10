@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -7,6 +7,7 @@ import { queryClient } from '@/lib/queryClient'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useUpgradeModal } from '@/context/SubscriptionContext'
+import { useSubscription } from '@/hooks/useSubscription'
 import { UpgradeBanner } from '@/components/ui/upgrade-banner'
 
 interface CreateFormData {
@@ -23,6 +24,14 @@ type UploadMode = 'audio' | 'transcript'
 export function NewMeetingPage() {
   const navigate = useNavigate()
   const { open: openUpgrade } = useUpgradeModal()
+  const { atMeetingLimit, meetingsUsed, meetingsLimit, isLoading: subLoading } = useSubscription()
+
+  // Open upgrade modal immediately if meeting limit is already reached
+  useEffect(() => {
+    if (!subLoading && atMeetingLimit) {
+      openUpgrade('meetings')
+    }
+  }, [subLoading, atMeetingLimit])
   const audioRef = useRef<HTMLInputElement>(null)
   const transcriptRef = useRef<HTMLInputElement>(null)
   const icsRef = useRef<HTMLInputElement>(null)
@@ -161,9 +170,22 @@ export function NewMeetingPage() {
       </div>
 
       <div className="max-w-lg">
+        {/* Quota wall — blocks form when meeting limit reached */}
+        {!subLoading && atMeetingLimit && (
+          <div className="mb-6">
+            <UpgradeBanner
+              variant="red"
+              description={`You've used all ${meetingsLimit} meetings this month. Upgrade your plan to create more meetings.`}
+              buttonText="Upgrade plan"
+              onClick={() => openUpgrade('meetings')}
+            />
+          </div>
+        )}
+
         <form
           onSubmit={handleSubmit(onSubmit)}
           className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-card"
+          style={!subLoading && atMeetingLimit ? { pointerEvents: 'none', opacity: 0.45 } : undefined}
         >
           {/* Title */}
           <Input

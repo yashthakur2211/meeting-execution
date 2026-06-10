@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { meetingsApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
+import { useSubscription } from '@/hooks/useSubscription'
+import { useUpgradeModal } from '@/context/SubscriptionContext'
 
 // ── Palette ─────────────────────────────────────────────────────────────────
 const C = {
@@ -331,7 +333,14 @@ function Card({ children, style = {} }: { children: React.ReactNode; style?: Rea
 export function DashboardPage() {
   const user     = useAuthStore((s) => s.user)
   const navigate = useNavigate()
+  const { atMeetingLimit } = useSubscription()
+  const { open: openUpgrade } = useUpgradeModal()
   const firstName = user?.name?.split(' ')[0] ?? 'there'
+
+  const handleNewMeeting = () => {
+    if (atMeetingLimit) { openUpgrade('meetings'); return }
+    navigate('/meetings/new')
+  }
   const today    = format(new Date(), "EEEE, MMMM d")
 
   const { data: statsData, isLoading } = useQuery({
@@ -385,7 +394,7 @@ export function DashboardPage() {
           </h1>
         </div>
         <button
-          onClick={() => navigate('/meetings/new')}
+          onClick={handleNewMeeting}
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px',
             background: `linear-gradient(135deg,${C[500]},${C[700]})`,
@@ -483,7 +492,7 @@ export function DashboardPage() {
         <div>
           <p style={{ fontSize: 13, fontWeight: 700, color: '#0c1a2e', marginBottom: 12 }}>Quick Actions</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <QuickAction icon={Upload}   title="Upload Recording"  desc="Transcribe audio/video & extract tasks"      accentBg={`linear-gradient(135deg,${C[500]},${C[700]})`} onClick={() => navigate('/meetings/new')} />
+            <QuickAction icon={Upload}   title="Upload Recording"  desc="Transcribe audio/video & extract tasks"      accentBg={`linear-gradient(135deg,${C[500]},${C[700]})`} onClick={handleNewMeeting} />
             <QuickAction icon={ListTodo} title="Review Meetings"   desc="View all meetings & approve pending tasks"    accentBg="linear-gradient(135deg,#8b5cf6,#6d28d9)"      onClick={() => navigate('/meetings')} />
             <QuickAction icon={Mail}     title="Send Follow-ups"   desc="Dispatch email notifications to assignees"   accentBg="linear-gradient(135deg,#10b981,#059669)"      onClick={() => navigate('/meetings')} />
           </div>

@@ -10,6 +10,8 @@ import {
 import { meetingsApi } from '@/lib/api'
 import { clsx } from 'clsx'
 import type { MeetingStatus } from '@/types'
+import { useSubscription } from '@/hooks/useSubscription'
+import { useUpgradeModal } from '@/context/SubscriptionContext'
 
 const STATUS_META: Record<MeetingStatus, { label: string; badge: string; dot: string }> = {
   pending:               { label: 'Pending',       badge: 'bg-gray-100 text-gray-600',          dot: 'bg-gray-400' },
@@ -70,6 +72,13 @@ function SkeletonRow() {
 
 export function MeetingsPage() {
   const navigate    = useNavigate()
+  const { atMeetingLimit } = useSubscription()
+  const { open: openUpgrade } = useUpgradeModal()
+
+  const handleNewMeeting = () => {
+    if (atMeetingLimit) { openUpgrade('meetings'); return }
+    navigate('/meetings/new')
+  }
   const [page, setPage]           = useState(1)
   const [search, setSearch]       = useState('')
   const [statusFilter, setStatus] = useState('all')
@@ -110,7 +119,7 @@ export function MeetingsPage() {
         <motion.button
           initial={{ opacity: 0, x: 8 }}
           animate={{ opacity: 1, x: 0 }}
-          onClick={() => navigate('/meetings/new')}
+          onClick={handleNewMeeting}
           className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 active:scale-95 transition-all duration-150"
         >
           <Plus size={16} />
@@ -215,7 +224,7 @@ export function MeetingsPage() {
           <EmptyState
             hasFilters={!!search || statusFilter !== 'all'}
             onClear={() => { setSearch(''); setStatus('all') }}
-            onNew={() => navigate('/meetings/new')}
+            onNew={handleNewMeeting}
           />
         ) : (
           <>
